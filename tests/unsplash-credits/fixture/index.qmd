@@ -1,0 +1,29 @@
+---
+title: Fixture
+format: revealjs
+filters:
+  - unsplash-credits
+---
+
+## One
+
+![](backgrounds/amjd-rdwan--MDJDYKQz6E-unsplash.jpg){.image-left}
+
+## Two {background-image="backgrounds/max-saeling-_CGxNOLM1gQ-unsplash.jpg"}
+
+## Three
+
+![](/shared/1e3f0a9b2c4d-isabela-kronemberger-OegFhZfw6Ok-unsplash.jpg)
+
+## Four {data-background-image="/shared/aaaaaaaaaaaa-chris-lee-70l1tDAI6rM-unsplash.jpg?v=1"}
+
+![again](backgrounds/amjd-rdwan--MDJDYKQz6E-unsplash.jpg)
+
+## Five (not in unsplash.yml)
+
+![](backgrounds/new-person-ZZZZZZZZZZZ-unsplash.jpg)
+
+## Unsplash credits
+
+::: {.unsplash-credits}
+:::
