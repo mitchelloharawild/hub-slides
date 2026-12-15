@@ -84,7 +84,7 @@
 [submodule "MelbURN17"]
 	path = _src/MelbURN17
 	url = https://github.com/mitchelloharawild/talk-melburn2017.git
-	branch = master
+	branch = gh-pages
 	shallow = true
 [submodule "mixtime-supsi"]
 	path = _src/mixtime-supsi
@@ -192,7 +192,7 @@
 [submodule "user2018"]
 	path = _src/user2018
 	url = https://github.com/mitchelloharawild/talk-user2018-fasster.git
-	branch = master
+	branch = gh-pages
 	shallow = true
 [submodule "user2019"]
 	path = _src/user2019
@@ -218,7 +218,7 @@
 [submodule "wombat-gganimate"]
 	path = _src/wombat-gganimate
 	url = https://github.com/mitchelloharawild/talk-wombat2019-gganimate.git
-	branch = master
+	branch = gh-pages
 	shallow = true
 [submodule "wombat2024"]
 	path = _src/wombat2024
