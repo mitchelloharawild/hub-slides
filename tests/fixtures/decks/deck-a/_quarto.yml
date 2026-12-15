@@ -1,0 +1,9 @@
+project:
+  type: default
+  output-dir: _site
+  post-render: echo should-not-run
+  resources:
+    - extra/particles.html
+format: revealjs
+metadata:
+  categories: [testing, decks]

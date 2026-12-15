@@ -1,0 +1,15 @@
+---
+title: Talks
+listing:
+  # Written by scripts/build.py (see _dev/contracts.md). The leading "./" is
+  # needed: Quarto skips listing paths starting with "_". A missing file is
+  # only a warning, so the hub renders before any build.
+  contents: ./_data/talks.yml
+  template: _listing/talks.ejs
+  sort: "date desc"
+  categories: true
+  filter-ui: true
+  feed: true
+  page-size: 500          # List.js would otherwise paginate (year headings count)
+  fields: [title, subtitle, event, kind, description, date]
+---

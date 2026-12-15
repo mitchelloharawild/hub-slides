@@ -1,0 +1,34 @@
+# A minimal hub for the tests (the real one is the repository's _quarto.yml).
+project:
+  type: website
+  render:
+    - index.qmd
+    - 404.qmd
+    - "*/**"
+    - "!shared/**"
+  resources:
+    - /CNAME
+
+execute:
+  freeze: auto
+
+website:
+  title: Test slides
+  site-url: https://slides.example.org/
+  draft-mode: unlinked
+  search: true
+  navbar:             # resolved with a deck's --to format (contracts.md,
+    left:             # "Render order")
+      - text: Talks
+        href: index.qmd
+
+format:
+  html:
+    theme: cosmo
+
+filters:
+  - _filters/shared-media.lua
+
+slides-hub:
+  redirects:
+    old-a: deck-a   # renamed

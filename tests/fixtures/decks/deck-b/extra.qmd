@@ -1,0 +1,6 @@
+---
+title: "Extra page"
+format: html
+---
+
+An extra page.

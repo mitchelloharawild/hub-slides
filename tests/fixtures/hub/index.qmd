@@ -1,0 +1,9 @@
+---
+title: Talks
+listing:
+  contents: ./_data/talks.yml
+  type: table
+  fields: [title, date]
+  sort: "date desc"
+  feed: true
+---

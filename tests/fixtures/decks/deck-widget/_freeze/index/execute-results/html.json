@@ -1,0 +1,19 @@
+{
+  "hash": "e1dd20a3e31065bdf9757c2023743010",
+  "result": {
+    "engine": "knitr",
+    "markdown": "---\nformat: revealjs\npagetitle: \"A widget deck\"\ndate: 2026-08-01\nslides-hub:\n  slug: deck-widget\n---\n\n## A widget\n\n\n::: {.cell}\n::: {.cell-output-display}\n\n```{=html}\n<div id=\"fake-widget-1\" class=\"fake-widget html-widget\">fake widget output</div>\n```\n\n:::\n:::\n",
+    "supporting": [],
+    "filters": [
+      "rmarkdown/pagebreak.lua"
+    ],
+    "includes": {
+      "include-in-header": [
+        "<script src=\"site_libs/fakewidget-1.0.0/fake.js\"></script>\n<link href=\"site_libs/fakewidget-1.0.0/fake.css\" rel=\"stylesheet\" />\n"
+      ]
+    },
+    "engineDependencies": {},
+    "preserve": {},
+    "postProcess": true
+  }
+}

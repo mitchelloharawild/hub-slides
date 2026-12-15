@@ -1,0 +1,15 @@
+---
+title: About
+---
+
+This site collects slides from talks by
+[Mitchell O'Hara-Wild](https://mitchelloharawild.com).
+
+Each deck is written in its own GitHub repository and published here from it.
+Every card on the [talks page](index.qmd) links to the deck and to the source
+repository it comes from. Some decks are re-rendered when the site is rebuilt,
+so their layout can change a little, but their content stays that of the
+version published from the talk's repository.
+
+The source of this site is at
+[github.com/mitchelloharawild/slides](https://github.com/mitchelloharawild/slides).

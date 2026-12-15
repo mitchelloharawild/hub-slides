@@ -1,0 +1,235 @@
+[submodule "acefa-crps"]
+	path = _src/acefa-crps
+	url = https://github.com/mitchelloharawild/talk-acefa-crps.git
+	branch = gh-pages
+	shallow = true
+[submodule "acefa-launch"]
+	path = _src/acefa-launch
+	url = https://github.com/mitchelloharawild/talk-acefa-launch.git
+	branch = gh-pages
+	shallow = true
+[submodule "amazon-berlin2019"]
+	path = _src/amazon-berlin2019
+	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
+	branch = amazon-berlin2019
+	shallow = true
+[submodule "asc2025"]
+	path = _src/asc2025
+	url = https://github.com/mitchelloharawild/talk-vectorised-statistics.git
+	branch = gh-pages
+	shallow = true
+[submodule "dad2026"]
+	path = _src/dad2026
+	url = https://github.com/mitchelloharawild/talk-vecvec-dad2026.git
+	branch = gh-pages
+	shallow = true
+[submodule "etx6510"]
+	path = _src/etx6510
+	url = https://github.com/mitchelloharawild/talk-etx6510.git
+	branch = gh-pages
+	shallow = true
+[submodule "fable-booking2019"]
+	path = _src/fable-booking2019
+	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
+	branch = fable-booking2019
+	shallow = true
+[submodule "fable-tfeam"]
+	path = _src/fable-tfeam
+	url = https://github.com/mitchelloharawild/talk-tfeam2018.git
+	branch = gh-pages
+	shallow = true
+[submodule "forecasting-frameworks"]
+	path = _src/forecasting-frameworks
+	url = https://github.com/mitchelloharawild/talk-forecasting-frameworks.git
+	branch = gh-pages
+	shallow = true
+[submodule "ggextenders-ggtime"]
+	path = _src/ggextenders-ggtime
+	url = https://github.com/mitchelloharawild/talk-ggextenders-ggtime.git
+	branch = gh-pages
+	shallow = true
+[submodule "icots12"]
+	path = _src/icots12
+	url = https://github.com/mitchelloharawild/talk-moodlequiz-icots12.git
+	branch = gh-pages
+	shallow = true
+[submodule "osf2025-event"]
+	path = _src/osf2025-event
+	url = https://github.com/mitchelloharawild/talk-iif-osf-welcome.git
+	branch = gh-pages
+	shallow = true
+[submodule "isf2019"]
+	path = _src/isf2019
+	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
+	branch = isf2019
+	shallow = true
+[submodule "isf2020"]
+	path = _src/isf2020
+	url = https://github.com/mitchelloharawild/talk-fable-temporal-2020.git
+	branch = gh-pages
+	shallow = true
+[submodule "isf2025"]
+	path = _src/isf2025
+	url = https://github.com/mitchelloharawild/talk-isf-ggtime.git
+	branch = gh-pages
+	shallow = true
+[submodule "jsm2025"]
+	path = _src/jsm2025
+	url = https://github.com/mitchelloharawild/talk-jsm-ggtime.git
+	branch = gh-pages
+	shallow = true
+[submodule "MelbURN17"]
+	path = _src/MelbURN17
+	url = https://github.com/mitchelloharawild/talk-melburn2017.git
+	branch = master
+	shallow = true
+[submodule "mixtime-supsi"]
+	path = _src/mixtime-supsi
+	url = https://github.com/mitchelloharawild/talk-mixtime-supsi.git
+	branch = gh-pages
+	shallow = true
+[submodule "moodlequiz"]
+	path = _src/moodlequiz
+	url = https://github.com/mitchelloharawild/talk-moodlequiz.git
+	branch = gh-pages
+	shallow = true
+[submodule "nhs2020"]
+	path = _src/nhs2020
+	url = https://github.com/mitchelloharawild/talk-multiseasonal-2020.git
+	branch = gh-pages
+	shallow = true
+[submodule "numbats-graph-coherency"]
+	path = _src/numbats-graph-coherency
+	url = https://github.com/mitchelloharawild/talk-numbats-graph-coherency.git
+	branch = gh-pages
+	shallow = true
+[submodule "nyr2023"]
+	path = _src/nyr2023
+	url = https://github.com/mitchelloharawild/talk-forecast-to-fable.git
+	branch = gh-pages
+	shallow = true
+[submodule "oceaniar-mixcel"]
+	path = _src/oceaniar-mixcel
+	url = https://github.com/mitchelloharawild/talk-oceaniar-mixcel.git
+	branch = gh-pages
+	shallow = true
+[submodule "OnePackagePerMeetup-gganimate"]
+	path = _src/OnePackagePerMeetup-gganimate
+	url = https://github.com/mitchelloharawild/OnePackagePerMeetup-gganimate.git
+	branch = gh-pages
+	shallow = true
+[submodule "phd-confirmation"]
+	path = _src/phd-confirmation
+	url = https://github.com/mitchelloharawild/phd-confirmation.git
+	branch = gh-pages
+	shallow = true
+[submodule "phd-final-review"]
+	path = _src/phd-final-review
+	url = https://github.com/mitchelloharawild/phd-final-review.git
+	branch = gh-pages
+	shallow = true
+[submodule "phd-progress-review"]
+	path = _src/phd-progress-review
+	url = https://github.com/mitchelloharawild/phd-progress-review.git
+	branch = gh-pages
+	shallow = true
+[submodule "prato2023"]
+	path = _src/prato2023
+	url = https://github.com/mitchelloharawild/talk-prato2023.git
+	branch = gh-pages
+	shallow = true
+[submodule "pruning-graphs"]
+	path = _src/pruning-graphs
+	url = https://github.com/mitchelloharawild/talk-graph-pruning.git
+	branch = gh-pages
+	shallow = true
+[submodule "reconciling-graphs"]
+	path = _src/reconciling-graphs
+	url = https://github.com/mitchelloharawild/talk-reconciling-graphs.git
+	branch = gh-pages
+	shallow = true
+[submodule "research-practices-quarto"]
+	path = _src/research-practices-quarto
+	url = https://github.com/mitchelloharawild/talk-research-practices-quarto.git
+	branch = gh-pages
+	shallow = true
+[submodule "researchtools-rmd"]
+	path = _src/researchtools-rmd
+	url = https://github.com/mitchelloharawild/talk-researchtools-rmd.git
+	branch = gh-pages
+	shallow = true
+[submodule "rsaa25"]
+	path = _src/rsaa25
+	url = https://github.com/mitchelloharawild/talk-rsaa-distributional.git
+	branch = gh-pages
+	shallow = true
+[submodule "soda2026"]
+	path = _src/soda2026
+	url = https://github.com/mitchelloharawild/talk-vecvec-soda2026.git
+	branch = gh-pages
+	shallow = true
+[submodule "statistical-software-design"]
+	path = _src/statistical-software-design
+	url = https://github.com/mitchelloharawild/talk-statistical-software-design.git
+	branch = gh-pages
+	shallow = true
+[submodule "UoA2026"]
+	path = _src/UoA2026
+	url = https://github.com/mitchelloharawild/talk-graph-temporal-uoa2026.git
+	branch = gh-pages
+	shallow = true
+[submodule "UoM2026"]
+	path = _src/UoM2026
+	url = https://github.com/mitchelloharawild/talk-graph-temporal-uom2026.git
+	branch = gh-pages
+	shallow = true
+[submodule "user2018"]
+	path = _src/user2018
+	url = https://github.com/mitchelloharawild/talk-user2018-fasster.git
+	branch = master
+	shallow = true
+[submodule "user2019"]
+	path = _src/user2019
+	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
+	branch = user2019
+	shallow = true
+[submodule "user2024"]
+	path = _src/user2024
+	url = https://github.com/mitchelloharawild/talk-distributional.git
+	branch = gh-pages
+	shallow = true
+[submodule "user2025"]
+	path = _src/user2025
+	url = https://github.com/mitchelloharawild/talk-ggtime-user2025.git
+	branch = gh-pages
+	shallow = true
+[submodule "user2026"]
+	path = _src/user2026
+	url = https://github.com/mitchelloharawild/talk-vecvec-user2026.git
+	branch = gh-pages
+	shallow = true
+[submodule "wombat-gganimate"]
+	path = _src/wombat-gganimate
+	url = https://github.com/mitchelloharawild/talk-wombat2019-gganimate.git
+	branch = master
+	shallow = true
+[submodule "wombat2024"]
+	path = _src/wombat2024
+	url = https://github.com/mitchelloharawild/talk-elearning-wombat24.git
+	branch = gh-pages
+	shallow = true
+[submodule "wombat2025-event"]
+	path = _src/wombat2025-event
+	url = https://github.com/mitchelloharawild/talk-wombat2025-welcome.git
+	branch = gh-pages
+	shallow = true
+[submodule "wombat2026"]
+	path = _src/wombat2026
+	url = https://github.com/mitchelloharawild/talk-mixtime-wombat26.git
+	branch = gh-pages
+	shallow = true
+[submodule "wombat2026-event"]
+	path = _src/wombat2026-event
+	url = https://github.com/mitchelloharawild/talk-wombat-2026.git
+	branch = gh-pages
+	shallow = true

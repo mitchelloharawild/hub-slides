@@ -1,0 +1,56 @@
+project:
+  type: website
+  render:
+    - index.qmd
+    - about.qmd
+    - 404.qmd
+    - "*/**"              # every staged deck folder, <slug>/ (decks kept in
+                          # _src/ are skipped: Quarto ignores "_" folders)
+    - "!scripts/**"       # the hub's own folders
+    - "!tests/**"
+    - "!shared/**"        # shared images, copied by Quarto where referenced
+  resources:
+    - /CNAME              # the custom domain, copied to _site/ ("/": only the
+                          # root's, not a CNAME a deck or a fixture carries)
+
+execute:
+  freeze: auto
+
+website:
+  title: Slides
+  site-url: https://slides.mitchelloharawild.com/
+  description: Slides from talks by Mitchell O'Hara-Wild.
+  draft-mode: unlinked    # decks with `listed: false` render but stay out of
+                          # search, listings and the sitemap
+  open-graph: true
+  twitter-card: true
+  search: true
+  navbar:
+    left:
+      - text: Talks
+        href: index.qmd
+      - about.qmd
+    right:
+      - icon: github
+        href: https://github.com/mitchelloharawild/slides
+        aria-label: Source repository on GitHub
+  page-footer:
+    left: "[Mitchell O'Hara-Wild](https://mitchelloharawild.com)"
+    right: "[Source on GitHub](https://github.com/mitchelloharawild/slides)"
+
+format:
+  html:
+    # A single theme name: a light/dark map here breaks merging with decks
+    # that set `theme` themselves (found in the papers hub).
+    theme: cosmo
+    css: styles.css
+
+filters:
+  - _filters/shared-media.lua
+  - _filters/talk.lua
+
+# Written by `scripts/sync.py rename` (old slug: new slug); don't reorder.
+slides-hub:
+  redirects:
+    iif-osf: osf2025-event
+    wombat2025-welcome: wombat2025-event

@@ -1,0 +1,13 @@
+---
+format: revealjs
+pagetitle: "A widget deck"
+date: 2026-08-01
+slides-hub:
+  slug: deck-widget
+---
+
+## A widget
+
+```{r}
+fakewidget::widget()
+```

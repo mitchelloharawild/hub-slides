@@ -1,0 +1,31 @@
+# Everything at the root is generated (staged decks <slug>/, _site/, _freeze/,
+# _published/, _cache/, shared/, _data/, pins.json, outcome.json, …) unless it
+# is listed below. _dev/ (working notes) is deliberately not listed.
+# Deck folders still tracked as submodules at the root are unaffected (git
+# never ignores tracked paths); `sync.py import --from-tree` moves them to _src/.
+/*
+!/.gitignore
+!/.gitmodules
+!/.github/
+!/.nojekyll
+!/CNAME
+!/README.md
+!/requirements.txt
+!/_quarto.yml
+!/index.qmd
+!/about.qmd
+!/404.qmd
+!/styles.scss
+!/styles.css
+!/_listing/
+!/_filters/
+!/_canary/
+!/_src/
+!/scripts/
+!/tests/
+
+# inside the allowed folders
+__pycache__/
+.quarto/
+/.quarto/
+**/*.quarto_ipynb

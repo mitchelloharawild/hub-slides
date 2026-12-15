@@ -1,0 +1,30 @@
+---
+format: revealjs
+pagetitle: "Deck A: semantic vectors"
+author:
+  - name: Ada Lovelace
+  - Charles Babbage
+date: 2026-07-09
+description: "The first fixture deck."
+image: preview.png
+citation:
+  type: speech
+  genre: Contributed talk
+  event-title: "useR! 2026"
+  event-place: Warsaw, Poland
+other-links:
+  - {text: Video, href: "https://example.org/video", icon: play-btn}
+  - {text: Handout, href: "extra/particles.html"}
+slides-hub:
+  slug: deck-a
+---
+
+## First slide
+
+![](backgrounds/bg.png)
+
+![](preview.png)
+
+## Second slide {background-iframe="extra/particles.html"}
+
+Text.

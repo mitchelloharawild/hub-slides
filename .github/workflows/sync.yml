@@ -1,0 +1,375 @@
+# Slides hub: resolve → build → commit → deploy → report.
+# Design: _dev/updates.md; contracts between the scripts: _dev/contracts.md.
+#
+# Every run reconciles every deck against the branch head named in
+# .gitmodules. Triggers are only hints to run now.
+name: sync
+
+on:
+  workflow_dispatch:
+    inputs:
+      repo:
+        description: Deck whose publish started this run (logged only)
+        required: false
+        type: string
+      rebuild:
+        description: Build and deploy even if no deck changed (the publish command passes false)
+        type: boolean
+        default: true
+  push:
+    branches: [main]             # .gitmodules, gitlinks (_src/<slug>), scripts, hub pages
+    # The commit job's own pin commits are pushed with GITHUB_TOKEN, which
+    # never starts a workflow run, so they can't retrigger a build.
+    paths:
+      - .gitmodules
+      - _src/**
+      - scripts/**
+      - _quarto.yml
+      - "*.qmd"
+      - _filters/**
+      - _listing/**
+      - _canary/**
+      - styles.scss
+      - .github/workflows/sync.yml
+      - requirements.txt
+      - styles.css
+      - CNAME
+  pull_request:                  # build only: check that the site still renders
+  schedule:
+    - cron: "23 * * * *"         # hourly: picks up new publishes
+
+concurrency:
+  group: sync-${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  # Decide the target pins. No submodules, no Quarto, no deck code.
+  resolve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.resolve.outputs.changed }}
+      base: ${{ steps.base.outputs.sha }}
+    steps:
+      - name: Log the deck that started this run
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          INPUT_REPO: ${{ inputs.repo }}
+        run: |
+          # The input is a hint only: it is never used for anything but this line.
+          if [ -z "$INPUT_REPO" ]; then
+            echo "Started by hand."
+          elif [[ "$INPUT_REPO" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "Started by a publish of $INPUT_REPO."
+          else
+            # Not echoed: it could carry workflow commands.
+            echo "::warning::Ignoring an invalid 'repo' input (expected owner/name)."
+          fi
+
+      # Jobs check out main explicitly, so re-running an old run can't use an
+      # old tree. Pull requests use the pull request's merge commit.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.ref || 'main' }}
+          persist-credentials: false
+
+      - name: Record the base commit
+        id: base
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Resolve target pins
+        id: resolve
+        env:
+          GH_TOKEN: ${{ github.token }}   # read-only: one GraphQL query per 25 decks
+        run: python scripts/sync.py resolve --out pins.json
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pins
+          path: pins.json
+          if-no-files-found: error
+
+  # Render the site. Read-only: deck code (Lua filters, extensions) runs here,
+  # so this job has no token and no write access.
+  build:
+    needs: resolve
+    if: >-
+      needs.resolve.outputs.changed == 'true'
+      || github.event_name == 'push'
+      || github.event_name == 'pull_request'
+      || (github.event_name == 'workflow_dispatch' && inputs.rebuild)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    outputs:
+      deploy_ok: ${{ steps.build.outputs.deploy_ok }}
+      fatal: ${{ steps.build.outputs.fatal }}
+    steps:
+      # The exact tree resolve saw. Submodules are not checked out here:
+      # build.py fetches each deck's commit itself (git over https, no API),
+      # at the target pins in pins.json and at the current pins when it falls
+      # back.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.base }}
+          persist-credentials: false
+          submodules: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pins
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r requirements.txt
+
+      # No TinyTeX: the site has no PDF output.
+      - uses: quarto-dev/quarto-actions/setup@v2
+        with:
+          version: ${{ vars.QUARTO_VERSION || 'release' }}
+
+      # Fetched deck trees and the last served commits (_cache/). The key is
+      # unique to the run so each run saves its own, and restore-keys restores
+      # the latest one. Fetching and rendering are separate steps so the cache
+      # is saved before any deck code (Lua filters) runs.
+      - uses: actions/cache/restore@v6
+        with:
+          path: _cache
+          key: trees-${{ github.run_id }}
+          restore-keys: trees-
+
+      # Plain git over https: no deck code runs, no token.
+      - name: Fetch the decks
+        run: python scripts/build.py --pins pins.json --fetch-only
+
+      - uses: actions/cache/save@v6
+        with:
+          path: _cache
+          key: trees-${{ github.run_id }}
+
+      # Blocks the engines and proves it with the canaries, stages and renders
+      # each deck, serves as published or from the previous pin where needed.
+      # Exits non-zero only for a hub problem (fatal). No token in this job.
+      - name: Build the site
+        id: build
+        run: python scripts/build.py --pins pins.json
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: outcome
+          path: outcome.json
+          if-no-files-found: warn
+
+      - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request'
+        with:
+          path: _site
+
+  # Pull requests have no report job (no write access, no issues). Summarise
+  # here instead, and fail the check if the change would refuse a deploy. A
+  # separate job so the build job holds no token. The dry run only reads, and
+  # goes on without the issue list if it can't read it.
+  pr-report:
+    needs: [resolve, build]
+    if: >-
+      always()
+      && github.event_name == 'pull_request'
+      && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.base }}
+          persist-credentials: false
+          submodules: false
+
+      # Missing artifacts are reported by report.py, not by a failed download.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: pins
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: outcome
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Report (pull request, dry run)
+        env:
+          GH_TOKEN: ${{ github.token }}   # read-only
+        run: >-
+          python scripts/report.py --outcome outcome.json --pins pins.json
+          --repo "$GITHUB_REPOSITORY" --dry-run
+
+  # Record the pins of decks served at their target, and push.
+  # Never checks out deck code.
+  commit:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    outputs:
+      superseded: ${{ steps.apply.outputs.superseded }}
+      committed: ${{ steps.apply.outputs.committed }}
+      head: ${{ steps.apply.outputs.head }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          submodules: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: pins
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: outcome
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Set the git identity
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+      - name: Record pins and push
+        id: apply
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/sync.py apply --pins pins.json --outcome outcome.json
+
+  # Publish the site, only if main is still what was built on and the build
+  # says it is fit to deploy (no fatal, at most three decks unfetchable).
+  deploy:
+    needs: [build, commit]
+    if: >-
+      github.event_name != 'pull_request'
+      && needs.commit.outputs.superseded == 'false'
+      && needs.build.outputs.deploy_ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
+
+  # Issues for decks served as published or unservable, slug mismatches and
+  # size, and the run summary. Runs after deploy, even if
+  # it was skipped, whenever build ran. Fails only for hub problems.
+  report:
+    needs: [build, commit, deploy]
+    if: >-
+      always()
+      && github.event_name != 'pull_request'
+      && (needs.build.result == 'success' || needs.build.result == 'failure')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          persist-credentials: false
+          submodules: false
+
+      # Missing artifacts are reported by report.py, not by a failed download.
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: pins
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: outcome
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - run: python -m pip install -r requirements.txt
+
+      - name: Summarise commit and deploy
+        env:
+          BUILD: ${{ needs.build.result }}
+          COMMIT: ${{ needs.commit.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          SUPERSEDED: ${{ needs.commit.outputs.superseded }}
+          COMMITTED: ${{ needs.commit.outputs.committed }}
+          HEAD_SHA: ${{ needs.commit.outputs.head }}
+          DEPLOY_OK: ${{ needs.build.outputs.deploy_ok }}
+        run: |
+          {
+            echo "## Jobs"
+            echo
+            echo "- build: $BUILD"
+            echo "- commit: $COMMIT (committed: ${COMMITTED:-n/a}, superseded: ${SUPERSEDED:-n/a}${HEAD_SHA:+, main at ${HEAD_SHA:0:7}})"
+            echo "- deploy: $DEPLOY"
+            if [ "$SUPERSEDED" = "true" ]; then
+              echo
+              echo "main moved during this run, so nothing was committed or deployed. The next run (started by that push, or the hourly one) finishes the job."
+            elif [ "$BUILD" = "success" ] && [ "$DEPLOY_OK" != "true" ]; then
+              echo
+              echo "**Deploy refused:** the live site was left as it was (see below)."
+            fi
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Report decks
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python scripts/report.py --outcome outcome.json --pins pins.json
+          --repo "$GITHUB_REPOSITORY"
+
+  # Scheduled workflows are disabled after 60 days without activity in a
+  # public repo, and the hub only commits when something changes. Enabling
+  # the (already enabled) workflow through the API keeps the schedule alive.
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Keep the hourly schedule enabled
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/sync.yml/enable"

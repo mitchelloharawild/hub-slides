@@ -1,0 +1,14 @@
+---
+format: revealjs
+title: "Deck B"
+categories: deck
+slides-hub:
+  slug: deck-bee
+  colour: blue
+---
+
+## B
+
+![](bg.png)
+
+[Extra page](extra.html)

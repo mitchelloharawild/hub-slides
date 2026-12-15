@@ -1,0 +1,8 @@
+project:
+  type: website
+  output-dir: _site
+website:
+  title: Widget talk
+execute:
+  freeze: auto
+  echo: false

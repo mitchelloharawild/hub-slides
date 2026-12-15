@@ -1,0 +1,19 @@
+---
+format:
+  revealjs:
+    embed-resources: true
+pagetitle: "A frozen deck"
+date: 2026-03-01
+slides-hub:
+  slug: deck-frozen
+  listed: false
+---
+
+## Frozen
+
+```{r}
+x <- c(2, 4, 9)
+mean(x)
+```
+
+The mean is `r mean(x)`.
