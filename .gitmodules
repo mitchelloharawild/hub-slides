@@ -146,7 +146,7 @@
 	shallow = true
 [submodule "pruning-graphs"]
 	path = _src/pruning-graphs
-	url = https://github.com/mitchelloharawild/talk-graph-pruning.git
+	url = https://github.com/mitchelloharawild/talk-pruning-graphs.git
 	branch = gh-pages
 	shallow = true
 [submodule "reconciling-graphs"]
