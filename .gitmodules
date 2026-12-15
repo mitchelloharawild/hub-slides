@@ -13,6 +13,7 @@
 	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
 	branch = amazon-berlin2019
 	shallow = true
+	source = amazon-berlin2019/index.Rmd
 [submodule "asc2025"]
 	path = _src/asc2025
 	url = https://github.com/mitchelloharawild/talk-vectorised-statistics.git
@@ -33,6 +34,7 @@
 	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
 	branch = fable-booking2019
 	shallow = true
+	source = fable-booking2019/index.Rmd
 [submodule "fable-tfeam"]
 	path = _src/fable-tfeam
 	url = https://github.com/mitchelloharawild/talk-tfeam2018.git
@@ -63,6 +65,7 @@
 	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
 	branch = isf2019
 	shallow = true
+	source = isf2019/index.Rmd
 [submodule "isf2020"]
 	path = _src/isf2020
 	url = https://github.com/mitchelloharawild/talk-fable-temporal-2020.git
@@ -123,16 +126,19 @@
 	url = https://github.com/mitchelloharawild/phd-confirmation.git
 	branch = gh-pages
 	shallow = true
+	source = presentation/index.qmd
 [submodule "phd-final-review"]
 	path = _src/phd-final-review
 	url = https://github.com/mitchelloharawild/phd-final-review.git
 	branch = gh-pages
 	shallow = true
+	source = presentation/index.qmd
 [submodule "phd-progress-review"]
 	path = _src/phd-progress-review
 	url = https://github.com/mitchelloharawild/phd-progress-review.git
 	branch = gh-pages
 	shallow = true
+	source = presentation/index.qmd
 [submodule "prato2023"]
 	path = _src/prato2023
 	url = https://github.com/mitchelloharawild/talk-prato2023.git
@@ -193,6 +199,7 @@
 	url = https://github.com/mitchelloharawild/talk-fable-combinations.git
 	branch = user2019
 	shallow = true
+	source = user2019/index.Rmd
 [submodule "user2024"]
 	path = _src/user2024
 	url = https://github.com/mitchelloharawild/talk-distributional.git
