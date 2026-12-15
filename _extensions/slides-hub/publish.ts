@@ -2,8 +2,8 @@
 //
 //   quarto run _extensions/mitchelloharawild/slides-hub/publish.ts [args]
 //
-// Runs `quarto publish gh-pages --no-prompt [args]`. If that succeeds and
-// `gh` is installed and signed in, starts the hub's sync workflow for this
+// Runs `quarto publish gh-pages --no-prompt --no-browser [args]`. If that
+// succeeds and `gh` is installed and signed in, starts the hub's sync workflow for this
 // repo with your own gh login. The dispatch is only a hint: if it can't be
 // sent, the hub's hourly run picks the deck up.
 
@@ -17,6 +17,19 @@ export function ownerRepoFromRemote(url: string): string | null {
     /^(?:https?:\/\/(?:[^@/]+@)?github\.com\/|ssh:\/\/git@github\.com(?::\d+)?\/|git@github\.com:)([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?\/?$/,
   );
   return m ? `${m[1]}/${m[2]}` : null;
+}
+
+export function publishArgs(extra: string[]): string[] {
+  return [
+    "publish",
+    "gh-pages",
+    "--no-prompt",
+    // Talk repos' own GitHub Pages sites are off (the hub serves the decks);
+    // without this, quarto polls <site>/.nojekyll for up to 5 minutes after
+    // pushing.
+    "--no-browser",
+    ...extra,
+  ];
 }
 
 export function dispatchArgs(repo: string): string[] {
@@ -64,12 +77,7 @@ const LATER =
   "The hub (https://slides.mitchelloharawild.com/) picks the deck up within the hour.";
 
 async function main() {
-  const pub = await status("quarto", [
-    "publish",
-    "gh-pages",
-    "--no-prompt",
-    ...Deno.args,
-  ]);
+  const pub = await status("quarto", publishArgs(Deno.args));
   if (pub.missing) {
     console.error("slides-hub publish: quarto was not found on PATH.");
     Deno.exit(127);

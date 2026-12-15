@@ -1,6 +1,6 @@
 # slides-hub
 
-Quarto extensions for decks published to the slides hub,
+The `slides-hub` Quarto extension (repository `mitchelloharawild/hub-slides`) for decks published to the slides hub,
 <https://slides.mitchelloharawild.com/>.
 
 The hub re-renders each deck from its sources and frozen results, with the
@@ -15,7 +15,7 @@ carry what the hub needs. It doesn't change how a deck looks.
 | `bundle.ts` (post-render script) | After a **full** project render, writes `_site/_hub/`: `manifest.json` (the documents rendered, their formats, the main document and its listing metadata) and `source/` (the project as rendered: every file git tracks, plus `_freeze/`). Partial renders and previews are skipped |
 | `slides-hub` filter | Registers the files that reveal.js background attributes point at (`background-iframe`, `background-video`, `background-image`, and their `data-` forms) with `quarto.doc.add_resource()`, so they are copied into the output without `project.resources`. Warns if the deck has no `pagetitle`, `date` or `slides-hub.slug`, if `citation.type` isn't `speech`, for unknown `slides-hub` keys and for an invalid slug |
 | Canonical link (filter) | Writes `<link rel="canonical" href="https://slides.mitchelloharawild.com/<slug>/">` in the deck from `slides-hub.slug`. No valid slug, no link |
-| `publish.ts` | `quarto publish gh-pages --no-prompt`, then starts the hub's `sync.yml` workflow with your own `gh` login. Without `gh` (or not signed in) the hub still picks the deck up within the hour |
+| `publish.ts` | `quarto publish gh-pages --no-prompt --no-browser` (so it does not wait for the talk repo's own Pages site), then starts the hub's `sync.yml` workflow with your own `gh` login. Without `gh` (or not signed in) the hub still picks the deck up within the hour |
 
 ### What goes into `_hub/source/`
 
@@ -47,10 +47,18 @@ The script warns when a rendered page refers to a file that isn't bundled
 The bundle is published on the talk repo's `gh-pages` branch: a talk repo
 that is ever made private must not use it.
 
+## Unsplash credits
+
+Credits for Unsplash photos are a separate extension,
+[`mitchelloharawild/unsplash-credits`](https://github.com/mitchelloharawild/unsplash-credits)
+(`quarto add mitchelloharawild/unsplash-credits`). It caches photo metadata in
+the project's committed `unsplash.yml`; the hub only reads that file and never
+fetches.
+
 ## Adding it to a talk
 
 ```sh
-quarto add mitchelloharawild/slides-hub
+quarto add mitchelloharawild/hub-slides
 ```
 
 ```yaml
@@ -101,7 +109,9 @@ Commit first (untracked files aren't bundled), then:
 quarto run _extensions/mitchelloharawild/slides-hub/publish.ts
 ```
 
-Extra arguments are passed to `quarto publish gh-pages`. If the publish
+`--no-browser` stops `quarto publish` from waiting up to 5 minutes for the talk
+repo's own GitHub Pages site (the decks are served by the hub; the talk
+repos' Pages can be off). Extra arguments are passed to `quarto publish gh-pages`. If the publish
 fails, the script exits with its status and doesn't tell the hub. A plain
 `quarto publish gh-pages` works too; the hub then notices within the hour.
 

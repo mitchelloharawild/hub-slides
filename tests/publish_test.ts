@@ -1,5 +1,6 @@
 import {
   dispatchArgs,
+  publishArgs,
   ownerRepoFromRemote,
 } from "../_extensions/slides-hub/publish.ts";
 
@@ -39,4 +40,9 @@ Deno.test("dispatch arguments", () => {
     "-f",
     "rebuild=false",
   ]);
+});
+
+Deno.test("publish arguments: no prompt, no browser (no wait for Pages), then extras", () => {
+  eq(publishArgs([]), ["publish", "gh-pages", "--no-prompt", "--no-browser"]);
+  eq(publishArgs(["--no-render"]), ["publish", "gh-pages", "--no-prompt", "--no-browser", "--no-render"]);
 });
