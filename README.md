@@ -1,6 +1,6 @@
 # slides-hub
 
-The `slides-hub` Quarto extension (repository `mitchelloharawild/hub-slides`) for decks published to the slides hub,
+The `slides-hub` Quarto extension (the `extension` branch of `mitchelloharawild/slides`) for decks published to the slides hub,
 <https://slides.mitchelloharawild.com/>.
 
 The hub re-renders each deck from its sources and frozen results, with the
@@ -50,16 +50,20 @@ that is ever made private must not use it.
 ## Unsplash credits
 
 Credits for Unsplash photos are a separate extension,
-[`mitchelloharawild/unsplash-credits`](https://github.com/mitchelloharawild/unsplash-credits)
-(`quarto add mitchelloharawild/unsplash-credits`). It caches photo metadata in
+[`mitchelloharawild/quarto-unsplash-credits`](https://github.com/mitchelloharawild/quarto-unsplash-credits)
+(`quarto add mitchelloharawild/quarto-unsplash-credits`). It caches photo metadata in
 the project's committed `unsplash.yml`; the hub only reads that file and never
 fetches.
 
 ## Adding it to a talk
 
 ```sh
-quarto add mitchelloharawild/hub-slides
+quarto add mitchelloharawild/slides@extension
 ```
+
+The extension lives on the `extension` branch of the hub's repository; its
+`main` branch is the hub itself. It installs into
+`_extensions/mitchelloharawild/slides-hub/`.
 
 ```yaml
 # _quarto.yml
