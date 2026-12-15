@@ -3,7 +3,8 @@
 // After a full project render, writes `<output-dir>/_hub/`:
 //   manifest.json   what was rendered, from which inputs, with which formats,
 //                   and the main document's listing metadata
-//   source/         the project as rendered: git-tracked files plus _freeze/,
+//   source/         the project as rendered: git-tracked files plus the
+//                   rendered documents' _freeze/ folders and _freeze/site_libs/,
 //                   minus the always-excluded files and `slides-hub: exclude:`
 //
 // Runs under Quarto's Deno. No third-party dependencies.
@@ -29,7 +30,7 @@ export const METADATA_KEYS = [
   "slides-hub",
 ];
 
-// Directory names excluded wherever they appear in a path.
+// Directory names excluded wherever they appear in a path (any letter case).
 const EXCLUDED_DIR_SEGMENTS = [
   "_dev",
   "_site",
@@ -38,9 +39,13 @@ const EXCLUDED_DIR_SEGMENTS = [
   "renv",
   ".git",
   "_hub",
+  ".ssh",
+  ".gnupg",
+  ".aws",
 ];
 
-// File (or directory) names excluded wherever they appear in a path.
+// File (or directory) names excluded wherever they appear in a path (any
+// letter case).
 const EXCLUDED_NAME_SEGMENTS = [
   ".Rprofile",
   ".Renviron",
@@ -55,13 +60,23 @@ const EXCLUDED_NAME_SEGMENTS = [
   ".netrc",
   ".npmrc",
   ".pypirc",
+  ".Renviron.*",
+  "id_rsa*",
+  "id_ed25519*",
+  "id_ecdsa*",
+  "*.p12",
+  "*.pfx",
+  ".git-credentials",
+  "credentials.json",
+  "token*.json",
+  "*.secret",
 ];
 
 // ---------------------------------------------------------------------------
 // Pure helpers (exported for tests)
 
 /** Converts a glob (`*`, `**`, `?`) to an anchored regular expression. */
-export function globToRegExp(glob: string): RegExp {
+export function globToRegExp(glob: string, ignoreCase = false): RegExp {
   let re = "";
   let i = 0;
   while (i < glob.length) {
@@ -88,11 +103,11 @@ export function globToRegExp(glob: string): RegExp {
     }
     i++;
   }
-  return new RegExp("^" + re + "$");
+  return new RegExp("^" + re + "$", ignoreCase ? "i" : "");
 }
 
 function segmentMatches(segment: string, pattern: string): boolean {
-  return globToRegExp(pattern).test(segment);
+  return globToRegExp(pattern, true).test(segment);
 }
 
 /** Normalises a relative path: `/` separators, no `./`, no trailing `/`. */
@@ -371,6 +386,53 @@ export function relativeRefs(html: string): string[] {
   return [...refs];
 }
 
+/** `_freeze/` folders to bundle: one per document, plus site_libs. */
+export function freezeDirs(documents: string[]): string[] {
+  const dirs = new Set<string>(["_freeze/site_libs"]);
+  for (const d of documents) {
+    dirs.add(`_freeze/${normalizeRel(d).replace(/\.[^./]+$/, "")}`);
+  }
+  return [...dirs].sort();
+}
+
+/**
+ * Why a project-relative path can't be bundled safely, or null: a symlink
+ * in any of its components, or a real path outside the project root.
+ * `realRoot` is the project root's realpath.
+ */
+export function unsafePathReason(
+  root: string,
+  realRoot: string,
+  path: string,
+  lstatCache = new Map<string, boolean>(),
+): string | null {
+  const segments = normalizeRel(path).split("/");
+  for (let n = 1; n <= segments.length; n++) {
+    const prefix = segments.slice(0, n).join("/");
+    let isLink = lstatCache.get(prefix);
+    if (isLink === undefined) {
+      try {
+        isLink = Deno.lstatSync(`${root}/${prefix}`).isSymlink;
+      } catch {
+        isLink = false; // missing: the caller finds out
+      }
+      lstatCache.set(prefix, isLink);
+    }
+    if (isLink) return `${prefix} is a symlink`;
+  }
+  let real: string;
+  try {
+    real = Deno.realPathSync(`${root}/${path}`);
+  } catch {
+    return null; // missing: the caller finds out
+  }
+  const base = realRoot.replace(/\/+$/, "");
+  if (real !== base && !real.startsWith(base + "/")) {
+    return `its real path is outside the project`;
+  }
+  return null;
+}
+
 // ---------------------------------------------------------------------------
 // Side effects
 
@@ -563,6 +625,8 @@ async function main() {
     warn(`git ls-files failed: ${ls.stderr.trim()}: _hub/ not written.`);
     return;
   }
+  const realRoot = Deno.realPathSync(projDir);
+  const lstatCache = new Map<string, boolean>();
   const selected = new Set<string>();
   const excluded = new Map<string, string>();
   for (const { path: full, mode } of parseLsFiles(ls.stdout)) {
@@ -572,9 +636,19 @@ async function main() {
       warn(`${path} is a git submodule: not bundled.`);
       continue;
     }
+    if (mode === "120000") {
+      // a symlink in git, whatever the working copy holds
+      warn(`${path} is a symlink in git: not bundled.`);
+      continue;
+    }
     const why = exclusionReason(path, outputDir, userExcludes);
     if (why) {
       excluded.set(path, why);
+      continue;
+    }
+    const unsafe = unsafePathReason(projDir, realRoot, path, lstatCache);
+    if (unsafe) {
+      warn(`${path}: ${unsafe}: not bundled.`);
       continue;
     }
     let st: Deno.FileInfo;
@@ -583,18 +657,52 @@ async function main() {
     } catch {
       continue; // tracked but deleted from the working copy
     }
-    if (st.isSymlink) {
-      warn(`${path} is a symlink: not bundled.`);
-      continue;
-    }
     if (st.isFile) selected.add(path);
   }
-  const freeze = walk(projDir, "_freeze");
-  for (const l of freeze.links) warn(`${l} is a symlink: not bundled.`);
-  for (const path of freeze.files) {
-    const why = exclusionReason(path, outputDir, userExcludes);
-    if (why) excluded.set(path, why);
-    else selected.add(path);
+
+  // _freeze/: only the rendered documents' folders and site_libs/
+  let freezeOk = false;
+  try {
+    const st = Deno.lstatSync(`${projDir}/_freeze`);
+    if (st.isSymlink) warn("_freeze is a symlink: no frozen results bundled.");
+    else freezeOk = st.isDirectory;
+  } catch {
+    // no _freeze/
+  }
+  if (freezeOk) {
+    for (const input of Object.keys(documents)) {
+      const why = exclusionReason(input, outputDir, userExcludes);
+      if (why) {
+        warn(`${input} was rendered but is excluded from the bundle (${why}): the hub will serve the deck as published.`);
+      }
+    }
+    for (const dir of freezeDirs(Object.keys(documents))) {
+      // an excluded document's freeze goes with it
+      const doc = Object.keys(documents).find((d) =>
+        `_freeze/${normalizeRel(d).replace(/\.[^./]+$/, "")}` === dir
+      );
+      if (doc && exclusionReason(doc, outputDir, userExcludes)) continue;
+      const unsafeDir = unsafePathReason(projDir, realRoot, dir, lstatCache);
+      if (unsafeDir) {
+        warn(`${dir}: ${unsafeDir}: not bundled.`);
+        continue;
+      }
+      const freeze = walk(projDir, dir);
+      for (const l of freeze.links) warn(`${l} is a symlink: not bundled.`);
+      for (const path of freeze.files) {
+        const why = exclusionReason(path, outputDir, userExcludes);
+        if (why) {
+          excluded.set(path, why);
+          continue;
+        }
+        const unsafe = unsafePathReason(projDir, realRoot, path, lstatCache);
+        if (unsafe) {
+          warn(`${path}: ${unsafe}: not bundled.`);
+          continue;
+        }
+        selected.add(path);
+      }
+    }
   }
 
   // warn about outputs referring to files the hub's render won't have

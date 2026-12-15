@@ -2,6 +2,7 @@
 import {
   exclusionReason,
   type FormatInfo,
+  freezeDirs,
   globToRegExp,
   isoLocal,
   mapOutputs,
@@ -234,4 +235,44 @@ Deno.test("relative references in HTML", () => {
 
 Deno.test("rendered keeps the local offset", () => {
   eq(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/.test(isoLocal(new Date())), true);
+});
+
+Deno.test("always-excluded: any letter case, credentials and keys", () => {
+  for (
+    const p of [
+      ".ENV",
+      "server.KEY",
+      ".RPROFILE",
+      ".Renviron.site",
+      "id_rsa",
+      "id_rsa.pub",
+      "keys/id_ed25519",
+      "id_ecdsa",
+      "cert.p12",
+      "cert.PFX",
+      ".git-credentials",
+      "credentials.json",
+      "home/.ssh/config",
+      ".gnupg/pubring.kbx",
+      ".AWS/credentials",
+      "token.json",
+      "token-drive.json",
+      "app.secret",
+    ]
+  ) {
+    if (exclusionReason(p, "_site", []) === null) {
+      throw new Error(`${p} should be excluded`);
+    }
+  }
+  eq(exclusionReason("tokens.md", "_site", []), null);
+  eq(exclusionReason("media/credentials.svg", "_site", []), null);
+});
+
+Deno.test("freeze folders: one per document, plus site_libs", () => {
+  eq(freezeDirs(["index.qmd", "demo/extra.qmd", "promo/linkedin.md"]), [
+    "_freeze/demo/extra",
+    "_freeze/index",
+    "_freeze/promo/linkedin",
+    "_freeze/site_libs",
+  ]);
 });

@@ -20,18 +20,26 @@ carry what the hub needs. It doesn't change how a deck looks.
 ### What goes into `_hub/source/`
 
 The working copy of every file **git tracks** (`git ls-files --cached`),
-plus everything under `_freeze/`. **Untracked files are never included**, even
+plus, from `_freeze/`, the folder of each document rendered in this run
+(`_freeze/<document path without extension>/`) and `_freeze/site_libs/`.
+Frozen results of deleted, unrendered or excluded documents are left out. **Untracked files are never included**, even
 if git doesn't ignore them: commit what the deck needs. Left out even when
-tracked, wherever they appear in the tree:
+tracked, wherever they appear in the tree, in any letter case:
 
 - `_dev/`, `_site/` (and the project's `output-dir`), `.quarto/`, `*_cache/`,
   `renv/`, `.git/`, `_hub/`
-- `.Rprofile`, `.Renviron`, `.httr-oauth`, `*.Rproj`, `.Rhistory`, `.RData`,
-  `.env`, `.env.*`, `*.pem`, `*.key`, `.netrc`, `.npmrc`, `.pypirc`
-- symlinks and git submodules (with a warning)
+- `.Rprofile`, `.Renviron`, `.Renviron.*`, `.httr-oauth`, `*.Rproj`,
+  `.Rhistory`, `.RData`, `.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`,
+  `id_rsa*`, `id_ed25519*`, `id_ecdsa*`, `.netrc`, `.npmrc`, `.pypirc`,
+  `.git-credentials`, `credentials.json`, `token*.json`, `*.secret`, and the
+  folders `.ssh/`, `.gnupg/`, `.aws/`
+- symlinks (a symlink in any part of the path, a symlinked `_freeze`, an
+  entry git records as a symlink, or anything whose real path is outside the
+  project) and git submodules, with a warning
 - anything matching `slides-hub: exclude:` in `_quarto.yml` (globs relative
   to the project root, with `*`, `**` and `?`; a folder excludes its
-  contents), for example large data files only code reads
+  contents), for example large data files only code reads; an excluded
+  document's frozen results go with it
 
 The script warns when a rendered page refers to a file that isn't bundled
 (untracked or excluded), since the hub's render won't have it.
@@ -125,5 +133,8 @@ and `output-file`. `metadata` is the main document's front matter merged over
 ## Development
 
 ```sh
-/opt/quarto/bin/tools/x86_64/deno test --no-lock tests/
+/opt/quarto/bin/tools/x86_64/deno test -A --no-lock tests/
 ```
+
+The end-to-end tests (`tests/bundle_e2e_test.ts`) build temporary git repos
+and need `git` and `quarto` on PATH.
