@@ -251,6 +251,8 @@ class TestHelpers(unittest.TestCase):
             rec["metadata"] = {}
             item, used = build.listing_item(d, "x", rec)
             self.assertEqual(item["date"], "2021-01-01")  # the commit's date
+            (d / "img").mkdir()
+            (d / "img" / "p.png").write_text("")
             rec["metadata"] = {"citation": {"title": "Cited"}, "pagetitle": "P", "title": "T",
                                "keywords": "a, b", "abstract": "Abs", "date": "2019-01-02",
                                "image": "img/p.png", "author": "Me",
@@ -274,6 +276,67 @@ class TestHelpers(unittest.TestCase):
             self.assertEqual(item["video"], "https://youtu.be/bundled")
         finally:
             shutil.rmtree(d)
+
+    def test_listing_image(self):
+        d = Path(tempfile.mkdtemp())
+        try:
+            (d / "preview.png").write_text("")
+            rec = {"metadata": {"image": "missing.png"}, "serve_root": d, "entry": "index.html",
+                   "url": None, "form": "published"}
+            item, used = build.listing_item(d, "x", rec)
+            self.assertIn("image", used)  # declared but not served: the preview fallback
+            self.assertEqual(item["image"], "/x/preview.png")
+            # the default branch's image, fetched when the served tree lacks it
+            rec["metadata"] = {}
+            rec["source_metadata"] = {"image": "./title.jpg"}
+            asked = []
+            item, used = build.listing_item(d, "x", rec,
+                                            fetch=lambda rel: asked.append(rel) or True)
+            self.assertEqual((item["image"], "image" in used, asked), ("/x/title.jpg", False, ["title.jpg"]))
+            item, _ = build.listing_item(d, "x", rec, fetch=lambda rel: False)
+            self.assertEqual(item["image"], "/x/preview.png")
+            rec["source_metadata"] = {"image": "https://example.org/p.jpg"}
+            item, _ = build.listing_item(d, "x", rec)
+            self.assertEqual(item["image"], "https://example.org/p.jpg")
+            rec["source_metadata"] = {"image": "../up.jpg"}
+            item, _ = build.listing_item(d, "x", rec, fetch=lambda rel: True)
+            self.assertEqual(item["image"], "/x/preview.png")
+            rec["source_metadata"] = {"image": "title.jpg"}
+            item, _ = build.listing_item(d, "x", rec, shared={"x/title.jpg": "/shared/h-title.jpg"})
+            self.assertEqual(item["image"], "/shared/h-title.jpg")
+        finally:
+            shutil.rmtree(d)
+
+    def test_source_image(self):
+        root = Path(tempfile.mkdtemp())
+        orig = build.download
+        try:
+            b = build.Builder.__new__(build.Builder)
+            b.root, b.site = root, root / "_site"
+            b.trees = build.Trees(root, no_remote=False)
+            got = []
+            build.download = lambda url: got.append(url) or b"img"
+            ref = "a" * 40
+            rec = {"repo": "o/talk-x", "source_ref": ref}
+            self.assertTrue(b.source_image("x", rec, "media/p 1.jpg"))
+            self.assertEqual(got, [f"https://raw.githubusercontent.com/o/talk-x/{ref}/media/p%201.jpg"])
+            self.assertTrue(b.source_image("x", rec, "media/p 1.jpg"))  # cached
+            self.assertEqual(len(got), 1)
+            self.assertFalse(b.source_image("x", rec, "notes.txt"))
+            self.assertFalse(b.source_image("x", {"repo": "o/r", "source_ref": None}, "p.jpg"))
+            b.copy_source_images({"x": rec})
+            self.assertEqual((root / "_site" / "x" / "media" / "p 1.jpg").read_bytes(), b"img")
+
+            def fail(url):
+                raise OSError("404")
+            build.download = fail
+            with contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
+                self.assertFalse(b.source_image("x", {"repo": "o/r", "source_ref": ref}, "q.jpg"))
+            b.trees = build.Trees(root, no_remote=True)
+            self.assertFalse(b.source_image("x", {"repo": "o/r", "source_ref": ref}, "r.jpg"))
+        finally:
+            build.download = orig
+            shutil.rmtree(root)
 
     def test_rewrite_feed(self):
         root = Path(tempfile.mkdtemp())
@@ -762,12 +825,14 @@ class TestBuild(unittest.TestCase):
         self.assertEqual(dates, sorted(dates, reverse=True))
         self.assertNotIn("date", by["/gone/"])  # no value: left out
         a = by["/deck-a/"]
+        # preview.png is in every copy of deck-a: the listing points at /shared/
+        self.assertRegex(a["image"], r"^/shared/[0-9a-f]{12}-preview\.png$")
         self.assertEqual(a, {
             "title": "Deck A: semantic vectors",
             "author": ["Ada Lovelace", "Charles Babbage"], "date": "2026-07-09", "year": 2026,
             "event": "useR! 2026", "location": "Warsaw, Poland", "kind": "Contributed talk",
             "description": "The first fixture deck.", "categories": ["testing", "decks"],
-            "image": "/deck-a/preview.png", "href": "/deck-a/", "path": "/deck-a/",
+            "image": a["image"], "href": "/deck-a/", "path": "/deck-a/",
             "links": [{"text": "Video", "href": "https://example.org/video", "icon": "play-btn"},
                       {"text": "Handout", "href": "/deck-a/extra/particles.html"}],
             "source": "https://github.com/owner/deck-a", "published": "2026-01-15T10:00:00Z",

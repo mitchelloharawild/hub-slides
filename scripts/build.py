@@ -41,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -68,6 +69,8 @@ ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 PROGRESS = re.compile(r"^\s*\[\s*\d+/\d+\]\s+(\S.*?)\s*$")
 IMAGE_EXT = {".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".avif"}
 GITHUB = "https://github.com"
+RAW_GITHUB = "https://raw.githubusercontent.com"
+MAX_SOURCE_IMAGE = 10 * 1024 * 1024
 SITE_AUTHOR = "Mitchell O'Hara-Wild"
 MAX_UNFETCHABLE = 3
 MAX_BROKEN = 20
@@ -254,6 +257,15 @@ def fetch_url(url: str) -> str:
     if base and url.startswith(GITHUB + "/"):
         return base.rstrip("/") + url[len(GITHUB):]
     return url
+
+
+def download(url: str) -> bytes:
+    """The body of a URL (an image from a deck's default branch)."""
+    with urllib.request.urlopen(url, timeout=60) as r:
+        data = r.read(MAX_SOURCE_IMAGE + 1)
+    if len(data) > MAX_SOURCE_IMAGE:
+        raise OSError(f"larger than {MAX_SOURCE_IMAGE // (1024 * 1024)} MB")
+    return data
 
 
 class Trees:
@@ -731,8 +743,12 @@ def site_author(root: Path) -> list[str]:
     return names or [SITE_AUTHOR]
 
 
-def listing_item(root: Path, slug: str, rec: dict) -> tuple[dict, list[str]]:
-    """The talks.yml item of one deck, and the names of the fallbacks used."""
+def listing_item(root: Path, slug: str, rec: dict, fetch=None,
+                 shared: dict | None = None) -> tuple[dict, list[str]]:
+    """The talks.yml item of one deck, and the names of the fallbacks used.
+    fetch(rel) -> bool gets a deck-relative image the served tree lacks from
+    the default branch (Builder.source_image); None: no fetching. shared:
+    _data/shared-media.json's map (images moved to /shared/)."""
     meta = rec["metadata"] or {}
     used = []
     citation = meta.get("citation") if isinstance(meta.get("citation"), dict) else {}
@@ -751,11 +767,14 @@ def listing_item(root: Path, slug: str, rec: dict) -> tuple[dict, list[str]]:
         date = (norm_date(citation.get("event-date")) or norm_date(rec.get("rendered"))
                 or norm_date(rec.get("published")))
 
-    image = deck_path(slug, meta.get("image"))
+    shared = shared or {}
+    image = pick_image(slug, rec, meta, fetch, shared)
     if not image:
         used.append("image")
-        image = None
         for name in ("preview.png", "preview.jpg", "preview.webp"):
+            if f"{slug}/{name}" in shared:
+                image = shared[f"{slug}/{name}"]
+                break
             if serve_root and (serve_root / name).is_file():
                 image = f"/{slug}/{name}"
                 break
@@ -806,6 +825,29 @@ def listing_item(root: Path, slug: str, rec: dict) -> tuple[dict, list[str]]:
         "form": rec["form"],
     }
     return item, used
+
+
+def pick_image(slug: str, rec: dict, meta: dict, fetch, shared: dict) -> str | None:
+    """The listing image: `image` of the deck's metadata, else of the default
+    branch's front matter (it can be added after publishing). A URL is used as
+    is; a path if the served tree has it (its /shared/ copy if it was moved
+    there: the listing is raw HTML, which shared-media.lua doesn't rewrite),
+    else if fetch gets it."""
+    serve_root = rec.get("serve_root")
+    src = rec.get("source_metadata")
+    refs = [meta.get("image"), src.get("image") if isinstance(src, dict) else None]
+    for ref in refs:
+        path = deck_path(slug, text_of(ref))
+        if path is None:
+            continue
+        if not path.startswith(f"/{slug}/"):
+            return path
+        rel = path[len(slug) + 2:]
+        if f"{slug}/{rel}" in shared:
+            return shared[f"{slug}/{rel}"]
+        if rel and ((serve_root and (serve_root / rel).is_file()) or (fetch and fetch(rel))):
+            return path
+    return None
 
 
 def video_of(meta) -> str | None:
@@ -1055,6 +1097,7 @@ class Builder:
         # metadata is fixed when the deck is published, but a recording comes
         # later (`slides-hub: video`).
         rec["source_metadata"] = merged_frontmatter(deck.get("frontmatter"))
+        rec["source_ref"] = (deck.get("frontmatter") or {}).get("ref")
         if rec["served"] is None:
             return rec
         committed = self.trees.info(rec["served"]).get("committed")
@@ -1083,6 +1126,40 @@ class Builder:
             self.remove_deck(slug)
             rec["fallback"] = str(e).removeprefix(f"{slug}: ")
         return rec
+
+    # -- images from the default branch -------------------------------------------
+
+    def source_image(self, slug: str, rec: dict, rel: str) -> bool:
+        """Get `rel` (an image the served tree lacks, such as a preview.jpg
+        that isn't on gh-pages) from the default branch at the resolved
+        commit, into _cache/source-images/<commit>/; copy_source_images puts
+        it in _site/<slug>/. False if it can't be had."""
+        repo, ref = rec.get("repo"), rec.get("source_ref")
+        if not repo or not isinstance(ref, str) or not syncmod.SHA_RE.match(ref) \
+                or Path(rel).suffix.lower() not in IMAGE_EXT:
+            return False
+        cache = self.root / "_cache" / "source-images" / ref / rel
+        if not cache.is_file():
+            if self.trees.no_remote:
+                return False
+            url = f"{RAW_GITHUB}/{repo}/{ref}/{urllib.parse.quote(rel)}"
+            try:
+                data = download(url)
+            except OSError as e:
+                warn(f"{slug}: can't get {rel} from the default branch: {e}")
+                return False
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(data)
+        rec.setdefault("source_images", {})[rel] = cache
+        return True
+
+    def copy_source_images(self, recs: dict[str, dict]) -> None:
+        for slug, rec in recs.items():
+            for rel, cache in (rec.get("source_images") or {}).items():
+                dest = self.site / slug / rel
+                if not dest.exists():
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy2(cache, dest)
 
     # -- shared images ----------------------------------------------------------
 
@@ -1335,7 +1412,7 @@ def main(argv=None) -> int:
             log(f"== {slug}")
             recs[slug] = builder.prepare(slug, decks[slug])
         staged = [d.name for d in root.iterdir() if d.is_dir() and (d / MARKER).is_file()]
-        builder.share_images(sorted(staged))
+        shared = builder.share_images(sorted(staged))
         builder.render_all(recs)
         prune_site_index(root)
 
@@ -1348,7 +1425,10 @@ def main(argv=None) -> int:
             if rec["form"] == "rendered":
                 main_doc = rec["manifest"]["main"]
                 rec["entry"] = rec["documents"][main_doc]["output"]
-            item, used = listing_item(root, slug, rec)
+            item, used = listing_item(
+                root, slug, rec,
+                fetch=lambda rel, slug=slug, rec=rec: builder.source_image(slug, rec, rel),
+                shared=shared)
             fallbacks[slug] = used
             if rec["listed"]:
                 items.append(item)
@@ -1377,6 +1457,7 @@ def main(argv=None) -> int:
                 (site / slug).mkdir(parents=True, exist_ok=True)
                 (site / slug / "index.html").write_text(placeholder_html(slug, url),
                                                         encoding="utf-8")
+        builder.copy_source_images(recs)
         for old, new in redirects.items():
             (site / old).mkdir(parents=True, exist_ok=True)
             (site / old / "index.html").write_text(redirect_html(new, url), encoding="utf-8")

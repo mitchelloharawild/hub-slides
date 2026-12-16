@@ -18,6 +18,14 @@ const longDate = (item) => {
 };
 const place = (item) => [item.event, item.location].filter(x => x !== undefined && x !== null && x !== "").join(" · ");
 
+// A recording's poster: the deck's image (its title slide), else YouTube's
+// thumbnail of the video.
+const youtubeId = (url) => {
+  const m = String(url ?? "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
+  return m ? m[1] : null;
+};
+const poster = (item) => item.image ?? (youtubeId(item.video) ? `https://i.ytimg.com/vi/${youtubeId(item.video)}/hqdefault.jpg` : null);
+
 const recorded = shown.filter(item => item.video);
 const hero = recorded[0];
 const more = recorded.slice(1, 5);
@@ -30,6 +38,18 @@ for (const item of shown) {
   byTitle.get(key).items.push(item);
 }
 
+// Talks whose latest delivery is before last year are folded away behind a
+// button (shown again by the button, or while the filter box has text).
+const yearOf = (item) => item.year ?? (parseInt(String(item.date ?? "").slice(0, 4)) || null);
+const years = shown.map(yearOf).filter(Boolean);
+const recentFrom = years.length ? Math.max(...years) - 1 : null;
+const isOlder = (g) => recentFrom !== null && (yearOf(g.items[0]) ?? 0) < recentFrom;
+const older = groups.filter(isOlder);
+const olderYears = older.flatMap(g => g.items.map(yearOf)).filter(Boolean);
+const olderSpan = olderYears.length
+  ? (Math.min(...olderYears) === Math.max(...olderYears) ? `${Math.min(...olderYears)}` : `${Math.min(...olderYears)}–${Math.max(...olderYears)}`)
+  : "";
+
 %>
 
 <% if (hero) { %>
@@ -37,7 +57,7 @@ for (const item of shown) {
 ```{=html}
 <section class="talk-hero">
 <a class="talk-poster talk-poster-lg no-external" href="<%= hero.video %>" target="_blank" rel="noopener" aria-label="Watch the recording of <%= hero.title %>">
-<% if (hero.image) { %><img src="<%= hero.image %>" alt="" loading="lazy"><% } %>
+<% if (poster(hero)) { %><img src="<%= poster(hero) %>" alt="" loading="lazy"><% } %>
 <span class="talk-poster-text"><span class="talk-poster-event"><%= hero.event ?? '' %></span></span>
 <span class="talk-play"><svg class="talk-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
 </a>
@@ -64,7 +84,7 @@ for (const item of shown) {
 <% for (const item of more) { %>
 <a class="talk-recording no-external" href="<%= item.video %>" target="_blank" rel="noopener">
 <span class="talk-poster">
-<% if (item.image) { %><img src="<%= item.image %>" alt="" loading="lazy"><% } %>
+<% if (poster(item)) { %><img src="<%= poster(item) %>" alt="" loading="lazy"><% } %>
 <span class="talk-poster-text"><span class="talk-poster-event"><%= item.event ?? '' %></span></span>
 <span class="talk-play"><svg class="talk-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
 </span>
@@ -87,7 +107,7 @@ for (const item of shown) {
 <% for (const g of groups) { %>
 <% const first = g.items[0]; %>
 
-::: {.talk-group .quarto-post <%= metadataAttrs(first) %>}
+::: {.talk-group .quarto-post <%= isOlder(g) ? '.talk-older ' : '' %><%= metadataAttrs(first) %>}
 
 ```{=html}
 <h3 class="talk-group-title no-anchor listing-title"><a href="<%= link(first) %>" class="no-external"><%= g.title %></a></h3>
@@ -122,3 +142,30 @@ for (const item of shown) {
 <% } %>
 
 :::
+<% if (older.length) { %>
+
+```{=html}
+<div class="talk-older-more">
+<button type="button" class="btn btn-outline-secondary talk-older-toggle">Show talks from <%= olderSpan %></button>
+</div>
+<script>
+(() => {
+  const list = document.querySelector(".talk-groups");
+  const button = document.querySelector(".talk-older-toggle");
+  if (!list || !button) return;
+  let open = false;
+  const search = () => document.querySelector(".quarto-listing-filter input, input.search");
+  const update = () => {
+    const box = search();
+    const all = open || Boolean(box && box.value.trim());
+    list.classList.toggle("talk-show-older", all);
+    button.parentElement.hidden = all;
+  };
+  button.addEventListener("click", () => { open = true; update(); });
+  document.addEventListener("input", (e) => { if (e.target === search()) update(); });
+  update();
+})();
+</script>
+```
+
+<% } %>

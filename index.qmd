@@ -1,5 +1,7 @@
 ---
 title: Talks
+page-layout: full   # the listing is wider than a page of text (styles.css caps it)
+body-classes: talk-listing-page
 listing:
   # Written by scripts/build.py (see _dev/contracts.md). The leading "./" is
   # needed: Quarto skips listing paths starting with "_". A missing file is
