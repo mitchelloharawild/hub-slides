@@ -84,7 +84,7 @@ function assert(cond: boolean, msg: string) {
 
 const PROJECT_YML = `project:
   type: website
-slides-hub:
+hub:
   exclude:
     - secret.qmd
 `;
@@ -99,7 +99,7 @@ async function newProject(): Promise<{ root: string; proj: string }> {
   write(
     proj,
     "index.qmd",
-    "---\nformat: revealjs\npagetitle: Deck\nslides-hub:\n  slug: deck\n---\n\n## Hi\n",
+    "---\nformat: revealjs\npagetitle: Deck\nhub:\n  slug: deck\n---\n\n## Hi\n",
   );
   write(proj, "secret.qmd", "---\nformat: html\n---\n\nSecret page.\n");
   write(proj, "unrendered.qmd", "---\nformat: html\n---\n\nNot rendered.\n");
@@ -272,7 +272,7 @@ Deno.test("manifest from the fake render", async () => {
     );
     assert(m.main === "index.qmd", "main");
     assert(m.metadata.pagetitle === "Deck", "metadata");
-    assert(m.metadata["slides-hub"].slug === "deck", "slug");
+    assert(m.metadata.hub.slug === "deck", "slug");
   } finally {
     await Deno.remove(root, { recursive: true });
   }

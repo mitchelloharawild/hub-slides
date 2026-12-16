@@ -4,13 +4,16 @@
 --    (background-iframe, background-video, background-image and their data-
 --    forms) with quarto.doc.add_resource(), since Quarto's resource discovery
 --    doesn't find them.
--- 2. Checks the main document's metadata for the slides hub, with warnings.
--- 3. Writes <link rel="canonical"> to the hub from slides-hub.slug, in the
---    main document, unless the hub's own render has set hub.canonical.
+-- 2. Checks the main document's `hub` metadata, with warnings.
+-- 3. Writes <link rel="canonical"> to the hub from hub.slug, in the main
+--    document, unless the hub's own render has set hub.canonical. The hub's
+--    address is hub.url, or else https://<owner>.github.io/<name>/ from
+--    hub.repo (a hub served from its repository's GitHub Pages site).
 
-local SITE = "https://slides.mitchelloharawild.com/"
-
-local KNOWN_KEYS = { slug = true, listed = true, entry = true, exclude = true, video = true }
+local KNOWN_KEYS = {
+  repo = true, url = true, slug = true, listed = true, entry = true,
+  exclude = true, video = true,
+}
 
 local RESERVED = {
   "index", "about", "404", "search", "listings", "sitemap", "robots",
@@ -150,34 +153,55 @@ local function check_meta(meta)
     warn("citation.type isn't speech" .. (ctype and (" (it is " .. ctype .. ")") or ""))
   end
 
-  local hub = meta["slides-hub"]
+  local hub = meta.hub
   if hub == nil then
-    warn("no slides-hub.slug: the deck keeps its submodule path on the hub, and gets no canonical link")
+    warn("no hub key (hub: repo:, slug:): the deck names no hub, and gets no canonical link")
     return nil
   end
   if pandoc.utils.type(hub) ~= "table" then
-    warn("slides-hub should be a map (slug:, listed:)")
+    warn("hub should be a map (repo:, slug:, listed:)")
     return nil
   end
   for k, _ in pairs(hub) do
     if not KNOWN_KEYS[k] then
-      warn("unknown key slides-hub." .. tostring(k))
+      warn("unknown key hub." .. tostring(k))
     end
   end
   if hub.listed ~= nil and type(hub.listed) ~= "boolean" then
-    warn("slides-hub.listed should be true or false; treated as true")
+    warn("hub.listed should be true or false; treated as true")
+  end
+  local repo = hub.repo ~= nil and raw(hub.repo) or nil
+  if repo == nil then
+    warn("no hub.repo (owner/name of the hub's repository): publish can't tell the hub")
+  elseif type(repo) ~= "string" or not repo:match("^[%w_.-]+/[%w_.-]+$") then
+    warn("hub.repo should look like owner/name")
+    repo = nil
   end
   if hub.slug == nil then
-    warn("no slides-hub.slug: the deck keeps its submodule path on the hub, and gets no canonical link")
+    warn("no hub.slug: the deck keeps its submodule path on the hub, and gets no canonical link")
     return nil
   end
   local slug = raw(hub.slug)
   local ok, why = valid_slug(slug)
   if not ok then
-    warn("slides-hub.slug " .. tostring(str(hub.slug) or slug) .. " is invalid (" .. why .. "): no canonical link")
+    warn("hub.slug " .. tostring(str(hub.slug) or slug) .. " is invalid (" .. why .. "): no canonical link")
     return nil
   end
-  return slug
+  local site = hub.url ~= nil and str(hub.url) or nil
+  if site == nil and repo then
+    local owner, name = repo:match("^([^/]+)/(.+)$")
+    if name:lower() == owner:lower() .. ".github.io" then
+      site = "https://" .. name:lower() .. "/"
+    else
+      site = "https://" .. owner:lower() .. ".github.io/" .. name .. "/"
+    end
+  end
+  if site == nil then
+    warn("no hub.url or hub.repo: no canonical link")
+    return nil
+  end
+  if not site:match("/$") then site = site .. "/" end
+  return slug, site
 end
 
 local function has_hub_canonical(meta)
@@ -197,11 +221,11 @@ return {
   {
     Meta = function(meta)
       if not is_main() then return nil end
-      local slug = check_meta(meta)
+      local slug, site = check_meta(meta)
       if slug and quarto.doc.is_format("html") and not has_hub_canonical(meta) then
         quarto.doc.include_text(
           "in-header",
-          '<link rel="canonical" href="' .. SITE .. slug .. '/">'
+          '<link rel="canonical" href="' .. (site .. slug .. "/"):gsub('"', "&quot;") .. '">'
         )
       end
       return nil

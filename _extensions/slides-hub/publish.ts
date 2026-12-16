@@ -3,12 +3,23 @@
 //   quarto run _extensions/mitchelloharawild/slides-hub/publish.ts [args]
 //
 // Runs `quarto publish gh-pages --no-prompt --no-browser [args]`. If that
-// succeeds and `gh` is installed and signed in, starts the hub's sync workflow for this
-// repo with your own gh login. The dispatch is only a hint: if it can't be
-// sent, the hub's hourly run picks the deck up.
+// succeeds, the deck names its hub (`hub: repo: owner/name`), and `gh` is
+// installed and signed in, starts that hub's sync workflow for this repo with
+// your own gh login. The dispatch is only a hint: if it can't be sent, the
+// hub's own scheduled run picks the deck up.
 
-export const HUB_REPO = "mitchelloharawild/slides";
 export const HUB_WORKFLOW = "sync.yml";
+
+/** The hub repository (`owner/name`) a bundle manifest's metadata names with
+ * `hub: repo:`, or null. */
+export function hubRepoFromManifest(manifest: unknown): string | null {
+  const meta = (manifest as { metadata?: Record<string, unknown> } | null)?.metadata;
+  const hub = meta?.hub as Record<string, unknown> | undefined;
+  const repo = hub && typeof hub === "object" ? hub.repo : undefined;
+  return typeof repo === "string" && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)
+    ? repo
+    : null;
+}
 
 /** `<owner>/<name>` from a GitHub remote URL (ssh or https), or null. */
 export function ownerRepoFromRemote(url: string): string | null {
@@ -32,13 +43,13 @@ export function publishArgs(extra: string[]): string[] {
   ];
 }
 
-export function dispatchArgs(repo: string): string[] {
+export function dispatchArgs(repo: string, hubRepo: string): string[] {
   return [
     "workflow",
     "run",
     HUB_WORKFLOW,
     "--repo",
-    HUB_REPO,
+    hubRepo,
     "--ref",
     "main",
     "-f",
@@ -73,8 +84,27 @@ async function status(
   }
 }
 
-const LATER =
-  "The hub (https://slides.mitchelloharawild.com/) picks the deck up within the hour.";
+const LATER = "The hub picks the deck up on its next scheduled run.";
+
+/** The hub named by the deck, from the manifest the render just wrote. */
+async function hubRepo(): Promise<string | null> {
+  const info = await status("quarto", ["inspect", "."], true);
+  if (info.code !== 0) return null;
+  let outDir = "_site";
+  try {
+    const cfg = JSON.parse(info.stdout)?.config?.project?.["output-dir"];
+    if (typeof cfg === "string" && cfg) outDir = cfg;
+  } catch {
+    return null;
+  }
+  try {
+    return hubRepoFromManifest(
+      JSON.parse(await Deno.readTextFile(`${outDir}/_hub/manifest.json`)),
+    );
+  } catch {
+    return null;
+  }
+}
 
 async function main() {
   const pub = await status("quarto", publishArgs(Deno.args));
@@ -87,6 +117,14 @@ async function main() {
       `slides-hub publish: quarto publish failed (exit ${pub.code}); the hub was not told.`,
     );
     Deno.exit(pub.code);
+  }
+
+  const hub = await hubRepo();
+  if (!hub) {
+    console.log(
+      "slides-hub publish: published. The deck doesn't name its hub (`hub: repo: owner/name`), so no hub was told.",
+    );
+    return;
   }
 
   const remote = await status("git", ["remote", "get-url", "origin"], true);
@@ -108,12 +146,12 @@ async function main() {
     return;
   }
 
-  const run = await status("gh", dispatchArgs(repo));
+  const run = await status("gh", dispatchArgs(repo, hub));
   if (run.code !== 0) {
     console.log(`slides-hub publish: published, but the hub's workflow could not be started (gh exit ${run.code}). ${LATER}`);
     return;
   }
-  console.log(`slides-hub publish: published, and the hub's ${HUB_WORKFLOW} was started for ${repo}.`);
+  console.log(`slides-hub publish: published, and ${hub}'s ${HUB_WORKFLOW} was started for ${repo}.`);
 }
 
 if (import.meta.main) {

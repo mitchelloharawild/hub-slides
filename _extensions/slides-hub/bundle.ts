@@ -5,7 +5,7 @@
 //                   and the main document's listing metadata
 //   source/         the project as rendered: git-tracked files plus the
 //                   rendered documents' _freeze/ folders and _freeze/site_libs/,
-//                   minus the always-excluded files and `slides-hub: exclude:`
+//                   minus the always-excluded files and `hub: exclude:`
 //
 // Runs under Quarto's Deno. No third-party dependencies.
 //
@@ -27,7 +27,7 @@ export const METADATA_KEYS = [
   "image",
   "citation",
   "other-links",
-  "slides-hub",
+  "hub",
 ];
 
 // Directory names excluded wherever they appear in a path (any letter case).
@@ -156,7 +156,7 @@ export function exclusionReason(
     // a glob matching the path, or one of its parent directories
     for (let n = segments.length; n > 0; n--) {
       if (re.test(segments.slice(0, n).join("/"))) {
-        return `slides-hub: exclude: ${g}`;
+        return `hub: exclude: ${g}`;
       }
     }
   }
@@ -610,14 +610,14 @@ async function main() {
 
   // files
   const hubCfg = mergeMetadata(
-    config["slides-hub"] as Record<string, unknown>,
-    (config.metadata as Record<string, unknown> | undefined)?.["slides-hub"],
+    config.hub as Record<string, unknown>,
+    (config.metadata as Record<string, unknown> | undefined)?.hub,
   );
   let userExcludes: string[] = [];
   if (hubCfg.exclude !== undefined) {
     if (Array.isArray(hubCfg.exclude)) userExcludes = hubCfg.exclude.map(String);
     else if (typeof hubCfg.exclude === "string") userExcludes = [hubCfg.exclude];
-    else warn("slides-hub: exclude: should be a list of globs; ignored.");
+    else warn("hub: exclude: should be a list of globs; ignored.");
   }
 
   const ls = await run("git", ["ls-files", "--cached", "-s", "-z", "--full-name", "--", "."], projDir);

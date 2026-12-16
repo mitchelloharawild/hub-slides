@@ -1,5 +1,6 @@
 import {
   dispatchArgs,
+  hubRepoFromManifest,
   publishArgs,
   ownerRepoFromRemote,
 } from "../_extensions/slides-hub/publish.ts";
@@ -26,13 +27,21 @@ Deno.test("owner/name from ssh and https remotes", () => {
   eq(ownerRepoFromRemote("/home/me/repo"), null);
 });
 
+Deno.test("the hub repository comes from hub: repo: in the manifest", () => {
+  eq(hubRepoFromManifest({ metadata: { hub: { repo: "someone/hub" } } }), "someone/hub");
+  eq(hubRepoFromManifest({ metadata: { hub: { slug: "x" } } }), null);
+  eq(hubRepoFromManifest({ metadata: { hub: { repo: "not a repo" } } }), null);
+  eq(hubRepoFromManifest({ metadata: {} }), null);
+  eq(hubRepoFromManifest(null), null);
+});
+
 Deno.test("dispatch arguments", () => {
-  eq(dispatchArgs("o/r"), [
+  eq(dispatchArgs("o/r", "someone/hub"), [
     "workflow",
     "run",
     "sync.yml",
     "--repo",
-    "mitchelloharawild/slides",
+    "someone/hub",
     "--ref",
     "main",
     "-f",

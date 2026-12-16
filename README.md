@@ -1,7 +1,8 @@
 # slides-hub
 
-The `slides-hub` Quarto extension (the `extension` branch of `mitchelloharawild/slides`) for decks published to the slides hub,
-<https://slides.mitchelloharawild.com/>.
+The `slides-hub` Quarto extension (the `extension` branch of `mitchelloharawild/slides`) for decks published to a slides hub: the
+hub of `mitchelloharawild/slides`, <https://slides.mitchelloharawild.com/>, or
+any hub built the same way. The deck names its hub with `hub: repo:`.
 
 The hub re-renders each deck from its sources and frozen results, with the
 current Quarto, so that all decks share one `site_libs/` and one copy of each
@@ -13,9 +14,9 @@ carry what the hub needs. It doesn't change how a deck looks.
 | Part | Does |
 |---|---|
 | `bundle.ts` (post-render script) | After a **full** project render, writes `_site/_hub/`: `manifest.json` (the documents rendered, their formats, the main document and its listing metadata) and `source/` (the project as rendered: every file git tracks, plus `_freeze/`). Partial renders and previews are skipped |
-| `slides-hub` filter | Registers the files that reveal.js background attributes point at (`background-iframe`, `background-video`, `background-image`, and their `data-` forms) with `quarto.doc.add_resource()`, so they are copied into the output without `project.resources`. Warns if the deck has no `pagetitle`, `date` or `slides-hub.slug`, if `citation.type` isn't `speech`, for unknown `slides-hub` keys and for an invalid slug |
-| Canonical link (filter) | Writes `<link rel="canonical" href="https://slides.mitchelloharawild.com/<slug>/">` in the deck from `slides-hub.slug`. No valid slug, no link |
-| `publish.ts` | `quarto publish gh-pages --no-prompt --no-browser` (so it does not wait for the talk repo's own Pages site), then starts the hub's `sync.yml` workflow with your own `gh` login. Without `gh` (or not signed in) the hub still picks the deck up within the hour |
+| `slides-hub` filter | Registers the files that reveal.js background attributes point at (`background-iframe`, `background-video`, `background-image`, and their `data-` forms) with `quarto.doc.add_resource()`, so they are copied into the output without `project.resources`. Warns if the deck has no `pagetitle`, `date`, `hub.repo` or `hub.slug`, if `citation.type` isn't `speech`, for unknown `hub` keys and for an invalid slug |
+| Canonical link (filter) | Writes `<link rel="canonical" href="<hub address><slug>/">` in the deck from `hub.slug`. The hub address is `hub.url`, or else `https://<owner>.github.io/<name>/` from `hub.repo`. No valid slug or no address, no link |
+| `publish.ts` | `quarto publish gh-pages --no-prompt --no-browser` (so it does not wait for the talk repo's own Pages site), then starts the `sync.yml` workflow of the hub named by `hub.repo` with your own `gh` login. Without `gh`, not signed in or no `hub.repo`, the hub picks the deck up on its next scheduled run |
 
 ### What goes into `_hub/source/`
 
@@ -36,7 +37,7 @@ tracked, wherever they appear in the tree, in any letter case:
 - symlinks (a symlink in any part of the path, a symlinked `_freeze`, an
   entry git records as a symlink, or anything whose real path is outside the
   project) and git submodules, with a warning
-- anything matching `slides-hub: exclude:` in `_quarto.yml` (globs relative
+- anything matching `hub: exclude:` in `_quarto.yml` (globs relative
   to the project root, with `*`, `**` and `?`; a folder excludes its
   contents), for example large data files only code reads; an excluded
   document's frozen results go with it
@@ -95,18 +96,21 @@ citation:
   genre: Contributed talk
   event-title: "useR! 2026"
   event-place: Warsaw, Poland
-slides-hub:
+hub:
+  repo: mitchelloharawild/slides   # the hub's repository (owner/name)
   slug: user2026          # the deck's folder on the hub
+  # url: https://slides.example.org/   # the hub's address, if not <owner>.github.io/<name>/
   # listed: false         # served, but not listed
-  # video: https://www.youtube.com/watch?v=…   # the recording, when there is one
 ---
 ```
 
-`slides-hub:` keys: `slug` (`^[A-Za-z0-9][A-Za-z0-9-]*$`), `listed`
-(default `true`), `entry` (decks without a bundle only), `exclude`
-(`_quarto.yml` only) and `video` (an http(s) link to the recording). The hub
-reads `video` from the default branch at every sync, so a recording can be
-added after the deck is published, without publishing again.
+`hub:` keys: `repo` (the hub's GitHub repository, `owner/name`), `url` (the
+hub's address, for the canonical link), `slug` (`^[A-Za-z0-9][A-Za-z0-9-]*$`),
+`listed` (default `true`), `video` (the recording's URL), `entry` (decks
+without a bundle only) and `exclude` (`_quarto.yml` only). The hub reads the
+keys it uses; `repo` and `url` are for this extension. A hub whose workflow
+isn't `sync.yml` taking `repo` and `rebuild` inputs isn't started by
+`publish.ts`, and picks decks up on its own schedule.
 
 ## Publishing
 
@@ -120,7 +124,7 @@ quarto run _extensions/mitchelloharawild/slides-hub/publish.ts
 repo's own GitHub Pages site (the decks are served by the hub; the talk
 repos' Pages can be off). Extra arguments are passed to `quarto publish gh-pages`. If the publish
 fails, the script exits with its status and doesn't tell the hub. A plain
-`quarto publish gh-pages` works too; the hub then notices within the hour.
+`quarto publish gh-pages` works too; the hub then notices on its next scheduled run.
 
 ## The manifest
 
@@ -136,7 +140,7 @@ fails, the script exits with its status and doesn't tell the hub. A plain
     "index.qmd": {"output": "index.html", "formats": ["letterbox-revealjs"]}
   },
   "main": "index.qmd",
-  "metadata": {"pagetitle": "…", "date": "2026-07-09", "slides-hub": {"slug": "user2026"}}
+  "metadata": {"pagetitle": "…", "date": "2026-07-09", "hub": {"repo": "mitchelloharawild/slides", "slug": "user2026"}}
 }
 ```
 

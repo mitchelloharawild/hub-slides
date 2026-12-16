@@ -81,7 +81,7 @@ Deno.test("output dir other than _site, anchored at the root", () => {
   eq(exclusionReason("talk/docs/index.html", "docs", []), null);
 });
 
-Deno.test("slides-hub: exclude globs, anchored at the project root", () => {
+Deno.test("hub: exclude globs, anchored at the project root", () => {
   const ex = (p: string) =>
     exclusionReason(p, "_site", ["data/big.csv", "raw", "**/*.parquet"]);
   eq(ex("data/big.csv") !== null, true);
@@ -197,7 +197,7 @@ Deno.test("metadata: front matter over the project, as Quarto merges", () => {
     project: { type: "website" },
     author: "Project Author",
     categories: ["r"],
-    "slides-hub": { exclude: ["big.csv"] },
+    hub: { exclude: ["big.csv"] },
     metadata: { citation: { type: "speech", genre: "Talk" } },
   };
   const front = {
@@ -205,7 +205,7 @@ Deno.test("metadata: front matter over the project, as Quarto merges", () => {
     date: "2026-07-09",
     categories: ["vctrs"],
     citation: { "event-title": "useR!" },
-    "slides-hub": { slug: "user2026" },
+    hub: { slug: "user2026" },
     format: { revealjs: {} },
   };
   const m = pickMetadata(mergeMetadata(project, project.metadata, front));
@@ -215,7 +215,7 @@ Deno.test("metadata: front matter over the project, as Quarto merges", () => {
     date: "2026-07-09",
     categories: ["r", "vctrs"],
     citation: { type: "speech", genre: "Talk", "event-title": "useR!" },
-    "slides-hub": { exclude: ["big.csv"], slug: "user2026" },
+    hub: { exclude: ["big.csv"], slug: "user2026" },
   });
 });
 
