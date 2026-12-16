@@ -87,6 +87,39 @@ class TestLinkCheck(unittest.TestCase):
 
 
 class TestHelpers(unittest.TestCase):
+    def test_load_redirects(self):
+        """Invalid redirects are skipped with a warning, never fatal; a deck wins."""
+        t = Path(tempfile.mkdtemp(prefix="test-redirects-"))
+        self.addCleanup(shutil.rmtree, t, ignore_errors=True)
+        cfg = t / "_quarto.yml"
+        decks = {"deck-a": {}, "deck-b": {}}
+
+        def load(text):
+            cfg.write_text(text)
+            warnings = []
+            with contextlib.redirect_stderr(io.StringIO()):
+                return build.load_redirects(t, decks, warnings), warnings
+
+        self.assertEqual(load("slides-hub:\n  redirects:\n    old-a: deck-a\n"),
+                         ({"old-a": "deck-a"}, []))
+        got, warnings = load("slides-hub:\n  redirects:\n    old-a: deck-a\n    old: gone\n"
+                             "    Deck-B: deck-a\n    bad_old: deck-a\n    lst: [x]\n")
+        self.assertEqual(got, {"old-a": "deck-a"})
+        self.assertEqual(warnings, [
+            "invalid redirect, skipped: old: gone isn't a current deck",
+            "invalid redirect, skipped: Deck-B is a current deck's slug",
+            "invalid redirect, skipped: 'bad_old' doesn't match ^[A-Za-z0-9][A-Za-z0-9-]*$",
+            "invalid redirect, skipped: lst: ['x'] isn't a current deck"])
+        got, warnings = load("slides-hub:\n  redirects: [old-a, deck-a]\n")
+        self.assertEqual((got, len(warnings)), ({}, 1))
+        self.assertIn("must be a map; no redirects written", warnings[0])
+        got, warnings = load("slides-hub: [\n")
+        self.assertEqual((got, len(warnings)), ({}, 1))
+        self.assertIn("can't read _quarto.yml", warnings[0])
+        self.assertEqual(load("slides-hub:\n  redirects:\n"), ({}, []))
+        cfg.unlink()
+        self.assertEqual(build.load_redirects(t, decks, []), {})
+
     def test_diagnose(self):
         out = "[1/1] d/index.qmd\n\nUnable to locate an installed version of R.\n"
         self.assertEqual(build.diagnose(out, "d/index.qmd"),
@@ -466,6 +499,9 @@ class TestBuild(unittest.TestCase):
         }
         hub = cls.hub = helpers.make_hub(t / "hub")
         helpers.write_pins(hub / "pins.json", decks)
+        # a redirect named like a deck: skipped, the deck wins
+        (hub / "_quarto.yml").write_text((hub / "_quarto.yml").read_text().replace(
+            "old-a: deck-a   # renamed", "old-a: deck-a   # renamed\n    Deck-B: deck-a"))
         # the cached tree of the commit last served for `cached`
         cache = hub / "_cache/trees"
         shutil.copytree(helpers.DECKS / "xaringan", cache / ("c" * 40))
@@ -742,6 +778,10 @@ class TestBuild(unittest.TestCase):
         self.assertIn('content="0; url=../deck-a/"', page)
         self.assertIn('<link rel="canonical" href="https://slides.example.org/deck-a/">', page)
         self.assertTrue((self.site / "CNAME").is_file())
+        self.assertFalse((self.site / "Deck-B").exists())
+        self.assertNotIn("Redirecting", (self.site / "deck-b/index.html").read_text())
+        self.assertEqual(self.outcome["warnings"],
+                         ["invalid redirect, skipped: Deck-B is a current deck's slug"])
 
     def test_cache(self):
         served = json.loads((self.hub / "_cache/served.json").read_text())
@@ -905,14 +945,22 @@ class TestFatal(unittest.TestCase):
         finally:
             shutil.rmtree(t, ignore_errors=True)
 
-    def test_invalid_redirects_and_pins_are_fatal(self):
+    def test_stale_redirect_is_skipped_and_bad_pins_are_fatal(self):
         t = Path(tempfile.mkdtemp(prefix="test-fatal-"))
         try:
             hub = helpers.make_hub(t / "hub")
             helpers.write_pins(hub / "pins.json", {})  # old-a points at no deck
-            r = run_build(hub)
-            self.assertEqual(r.returncode, 1)
-            self.assertIn("invalid redirects", json.loads((hub / "outcome.json").read_text())["fatal"])
+            out = t / "github_output"
+            r = run_build(hub, github_output=out)
+            self.assertEqual(r.returncode, 0, r.stderr[-3000:])
+            self.assertIn("old-a: deck-a isn't a current deck", r.stderr)
+            o = json.loads((hub / "outcome.json").read_text())
+            self.assertEqual((o["fatal"], o["deploy_ok"]), (None, True))
+            self.assertEqual(o["warnings"],
+                             ["invalid redirect, skipped: old-a: deck-a isn't a current deck"])
+            self.assertEqual(gh_output(out), {"deploy_ok": "true", "fatal": "false"})
+            self.assertFalse((hub / "_site/old-a").exists())
+            self.assertTrue((hub / "_site/index.html").is_file())
             (hub / "pins.json").write_text("not json")
             r = run_build(hub)
             self.assertEqual(r.returncode, 1)

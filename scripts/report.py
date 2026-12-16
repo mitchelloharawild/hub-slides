@@ -395,6 +395,9 @@ def summary(outcome, pins, reporter, dry_run):
     if not outcome.get("deploy_ok", True):
         out += [f"**Not deployed:** {outcome.get('unfetchable')} decks couldn't be fetched "
                 "(more than three; probably GitHub). The live site was left as it was.", ""]
+    if outcome.get("warnings"):
+        out += ["### Hub warnings", ""]
+        out += [f"- {' '.join(str(w).split())}" for w in outcome["warnings"]] + [""]
 
     decks = outcome.get("decks") or {}
     if decks:

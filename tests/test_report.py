@@ -298,6 +298,22 @@ class ReportTest(unittest.TestCase):
                        "### Largest decks", "- a: 20.0 MB", "### Issues"):
             self.assertIn(needle, text)
 
+    def test_hub_warnings(self):
+        """A skipped redirect is a warning in the summary, not a failure."""
+        self.assertEqual(self.run_report({"a": deck()}), 0)
+        self.assertNotIn("Hub warnings", self.summary.read_text())
+        self.summary.write_text("")
+        o = {"toolchain": {"quarto": "1.10.18"}, "fatal": None, "deploy_ok": True,
+             "unfetchable": 0, "size": MB, "decks": {"a": deck()},
+             "warnings": ["invalid redirect, skipped: old: gone isn't a current deck",
+                          "invalid redirects: can't read _quarto.yml (line 1\n  col 2)"]}
+        self.assertEqual(self.run_report(outcome=o), 0)
+        text = self.summary.read_text()
+        self.assertIn("### Hub warnings\n\n- invalid redirect, skipped: old: gone isn't a "
+                      "current deck\n- invalid redirects: can't read _quarto.yml (line 1 col 2)\n",
+                      text)
+        self.assertEqual(self.gh.writes, [])
+
     def test_summary_to_stdout(self):
         os.environ.pop("GITHUB_STEP_SUMMARY")
         out = io.StringIO()

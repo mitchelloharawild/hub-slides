@@ -249,12 +249,34 @@ class TestRules(HubRepo):
     def test_redirect_rules(self):
         self.deck("melburn2017")
         Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    MelbURN17: melburn2017\n")
-        sync.load_decks()
-        Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    melburn2017: x\n")
-        self.check_invalid("is a redirect's old slug")
-        Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    old: nowhere\n")
-        with self.assertRaisesRegex(sync.HubError, "invalid redirects: old: nowhere"):
-            sync.load_decks()
+        self.assertEqual(self.load_decks_warnings(), "")
+        # a bad redirect is a warning, never a reason to stop syncing the decks
+        for text, why in (
+                ("slides-hub:\n  redirects:\n    MELBURN2017: melburn2017\n",
+                 "invalid redirect, the build skips it: MELBURN2017 is a current deck's slug"),
+                ("slides-hub:\n  redirects:\n    old: nowhere\n",
+                 "invalid redirect, the build skips it: old: nowhere isn't a current deck"),
+                ("slides-hub:\n  redirects:\n    bad_old: melburn2017\n", "doesn't match"),
+                ("slides-hub:\n  redirects: [a, b]\n",
+                 "`slides-hub: redirects:` must be a map; the build ignores the redirects"),
+                ("slides-hub: [\n", "can't read _quarto.yml")):
+            Path("_quarto.yml").write_text(text)
+            self.assertIn(why, self.load_decks_warnings(), text)
+
+    def load_decks_warnings(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertEqual(set(sync.load_decks()), {"melburn2017"})
+        return err.getvalue()
+
+    def test_resolve_with_a_stale_redirect(self):
+        self.deck("a", sha(1))
+        self.gh.repo("owner/talk-a", branches={"gh-pages": (sha(2), "x")})
+        Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    old: gone\n")
+        self.assertEqual(self.main("resolve", "--out", "pins.json"), 0, self.err)
+        self.assertIn("old: gone isn't a current deck", self.err)
+        self.assertEqual(json.loads(Path("pins.json").read_text())["decks"]["a"]["target"],
+                         sha(2))
 
     def test_cli_exit_code(self):
         run("git", "config", "-f", ".gitmodules", "submodule.x.branch", "gh-pages")

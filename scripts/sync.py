@@ -316,16 +316,32 @@ def load_redirects() -> dict[str, str]:
     return {str(k): (v if isinstance(v, str) else repr(v)) for k, v in red.items()}
 
 
-def check_redirects(redirects: dict[str, str], slugs) -> None:
+def redirect_problems(redirects: dict[str, str], slugs) -> dict[str, str]:
+    """{old: why} for each redirect that breaks the rules: an invalid old slug,
+    an old slug that is a deck's (the deck wins), a new slug that isn't a deck."""
     lower = {s.lower() for s in slugs}
+    problems = {}
     for old, new in redirects.items():
         why = slug_problem(old)
         if why:
-            raise HubError(f"invalid redirects: {why}")
-        if old.lower() in lower:
-            raise HubError(f"invalid redirects: {old} is a current deck's slug")
-        if new not in slugs:
-            raise HubError(f"invalid redirects: {old}: {new} isn't a current deck")
+            problems[old] = why
+        elif old.lower() in lower:
+            problems[old] = f"{old} is a current deck's slug"
+        elif new not in slugs:
+            problems[old] = f"{old}: {new} isn't a current deck"
+    return problems
+
+
+def warn_redirects(slugs) -> None:
+    """Warn about redirects the build will skip. A stale redirect never stops
+    a sync (the hand commands refuse to make one)."""
+    try:
+        redirects = load_redirects()
+    except HubError as e:
+        warn(f"{e}; the build ignores the redirects")
+        return
+    for why in redirect_problems(redirects, slugs).values():
+        warn(f"invalid redirect, the build skips it: {why}")
 
 
 def file_urls_allowed() -> bool:
@@ -335,7 +351,8 @@ def file_urls_allowed() -> bool:
 
 def load_decks(validate: bool = True) -> dict[str, dict]:
     """The decks of .gitmodules and their pins, checked against the rules of
-    _dev/contracts.md (".gitmodules"). Raises HubError("invalid .gitmodules: …")."""
+    _dev/contracts.md (".gitmodules"). Raises HubError("invalid .gitmodules: …").
+    Invalid redirects are warnings only (warn_redirects)."""
     subs = read_gitmodules()
     links = read_gitlinks()
 
@@ -382,11 +399,7 @@ def load_decks(validate: bool = True) -> dict[str, dict]:
             if slug.lower() in seen:
                 bad(f"{slug} and {seen[slug.lower()]} differ only in case")
             seen[slug.lower()] = slug
-        redirects = load_redirects()
-        for old in redirects:
-            if old.lower() in seen:
-                bad(f"{seen[old.lower()]} is a redirect's old slug")
-        check_redirects(redirects, set(decks))
+        warn_redirects(set(decks))
     return decks
 
 

@@ -895,23 +895,31 @@ def rewrite_feed(root: Path, items: list[dict]) -> bool:
     return True
 
 
-def load_redirects(root: Path, slugs) -> dict[str, str]:
+def load_redirects(root: Path, slugs, warnings: list[str]) -> dict[str, str]:
+    """The valid redirects of the hub's _quarto.yml. Invalid ones are skipped
+    with a warning (in `warnings` too, for outcome.json), never fatal: a deck
+    always wins over a redirect of the same slug."""
+    def skip(msg):
+        warn(msg)
+        warnings.append(msg)
+
     try:
         cfg = yaml.safe_load((root / "_quarto.yml").read_text(encoding="utf-8")) \
             if (root / "_quarto.yml").is_file() else {}
     except yaml.YAMLError as e:
-        raise Fatal(f"invalid redirects: can't read _quarto.yml: {e}") from None
+        skip(f"invalid redirects: can't read _quarto.yml ({e}); no redirects written")
+        return {}
     hub = (cfg or {}).get("slides-hub") if isinstance(cfg, dict) else None
     red = (hub or {}).get("redirects") if isinstance(hub, dict) else None
     if red is None:
         return {}
     if not isinstance(red, dict):
-        raise Fatal("invalid redirects: `slides-hub: redirects:` must be a map")
-    red = {str(k): v for k, v in red.items()}
-    try:
-        syncmod.check_redirects(red, set(slugs))
-    except syncmod.HubError as e:
-        raise Fatal(str(e)) from None
+        skip("invalid redirects: `slides-hub: redirects:` must be a map; no redirects written")
+        return {}
+    red = {str(k): (v if isinstance(v, str) else repr(v)) for k, v in red.items()}
+    for old, why in syncmod.redirect_problems(red, set(slugs)).items():
+        skip(f"invalid redirect, skipped: {why}")
+        del red[old]
     return red
 
 
@@ -1274,7 +1282,7 @@ def main(argv=None) -> int:
     tools = toolchain(quarto)
     outcome = {"toolchain": tools, "run_url": run_url(), "fatal": None,
                "built_at": now_iso(), "deploy_ok": False, "unfetchable": 0, "size": 0,
-               "decks": {}}
+               "warnings": [], "decks": {}}
 
     def fatal(msg: str) -> int:
         log(f"FATAL: {msg}")
@@ -1288,7 +1296,7 @@ def main(argv=None) -> int:
         try:
             pins_doc = load_pins(root, args.pins)
             decks = pins_doc.get("decks") or {}
-            redirects = load_redirects(root, decks)
+            redirects = load_redirects(root, decks, outcome["warnings"])
         except Fatal as e:
             return fatal(str(e))
         if args.only and args.only not in decks:
