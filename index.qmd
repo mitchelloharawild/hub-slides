@@ -7,9 +7,9 @@ listing:
   contents: ./_data/talks.yml
   template: _listing/talks.ejs
   sort: "date desc"
-  categories: true
   filter-ui: true
+  sort-ui: false           # the groups are in date order
   feed: true
-  page-size: 500          # List.js would otherwise paginate (year headings count)
+  page-size: 500          # List.js would otherwise paginate
   fields: [title, subtitle, event, kind, description, date]
 ---

@@ -167,16 +167,24 @@ class TestHelpers(unittest.TestCase):
                   "links": [{"text": "x", "href": "javascript:alert(2)"},
                             {"text": "y", "href": "https://e.org/y"},
                             {"text": "z", "href": "data:text/html,hi"}],
-                  "source": "https://github.com/o/a"}]
+                  "video": "javascript:alert(3)",
+                  "source": "https://github.com/o/a"},
+                 {"title": "B", "date": "2025-01-01", "href": "/b/", "path": "/b/",
+                  "video": "/b/local.mp4"},
+                 {"title": "C", "date": "2024-01-01", "href": "/c/", "path": "/c/",
+                  "video": "https://youtu.be/c"}]
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             out = build.write_talks(t, items)
-        self.assertIn("dropped 3 link(s)", err.getvalue())
+        self.assertIn("dropped 5 link(s)", err.getvalue())
         written = yaml.safe_load((t / "_data/talks.yml").read_text())
         self.assertEqual(written, out)
         self.assertNotIn("image", written[0])
         self.assertEqual(written[0]["links"], [{"text": "y", "href": "https://e.org/y"}])
         self.assertEqual(written[0]["href"], "/a/")
+        self.assertNotIn("video", written[0])
+        self.assertNotIn("video", written[1])
+        self.assertEqual(written[2]["video"], "https://youtu.be/c")
 
     def test_listing_template_escapes_attributes(self):
         ejs = (helpers.REPO_ROOT / "_listing/talks.ejs")
@@ -253,6 +261,17 @@ class TestHelpers(unittest.TestCase):
             self.assertEqual((item["title"], item["categories"], item["description"]),
                              ("Cited", ["a", "b"], "Abs"))
             self.assertEqual(item["links"], [{"text": "Paper", "href": "/x/paper.pdf"}])
+            self.assertIsNone(item["video"])
+            rec["metadata"]["slides-hub"] = {"video": "https://youtu.be/bundled"}
+            item, _ = build.listing_item(d, "x", rec)
+            self.assertEqual(item["video"], "https://youtu.be/bundled")
+            # the default branch's front matter wins: a recording comes after publishing
+            rec["source_metadata"] = {"slides-hub": {"slug": "x", "video": "https://youtu.be/new"}}
+            item, _ = build.listing_item(d, "x", rec)
+            self.assertEqual(item["video"], "https://youtu.be/new")
+            rec["source_metadata"] = {"slides-hub": "not a map"}
+            item, _ = build.listing_item(d, "x", rec)
+            self.assertEqual(item["video"], "https://youtu.be/bundled")
         finally:
             shutil.rmtree(d)
 

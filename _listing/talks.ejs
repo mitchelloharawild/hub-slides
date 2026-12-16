@@ -1,66 +1,120 @@
 <%
-// Talks as cards under year headings, newest first (the listing's `sort`
-// orders `items`). Quarto passes custom templates only `items`,
-// `metadataAttrs` and `utils`. List.js (the filter box and the category
-// filter) manages the children of the first `.list` element, so there is one
-// `.list` (a CSS grid) holding year headings and cards; while a filter is
-// active the headings are hidden by List.js and the cards run on.
+// The latest recording, then more recordings, then every talk grouped by
+// title (a talk given several times is one card, its deliveries newest
+// first). The listing's `sort` orders `items` newest first. Quarto passes
+// custom templates only `items`, `metadataAttrs` and `utils`. List.js (the
+// filter box) manages the children of the first `.list` element, so the
+// recordings sit outside it and each group is one List.js item.
 const shown = items.filter(item => item.listed !== false);
-
-const yearOf = (item) => {
-  if (item.year !== undefined && item.year !== null && item.year !== "") return String(item.year);
-  const m = String(item.date ?? "").match(/\d{4}/);
-  return m ? m[0] : "Undated";
-};
 
 const link = (item) => item.href ?? item.path;
 const asList = (x) => Array.isArray(x) ? x : (x ? [x] : []);
-const field = (name, value) => value === undefined || value === null || value === "" ? "" : `<span class="listing-${name}">${value}</span>`;
+const external = (href) => !String(href).startsWith('/');
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const longDate = (item) => {
+  const m = String(item.date ?? "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (m) return `${MONTHS[+m[2] - 1]} ${+m[3]}, ${m[1]}`;
+  return item.date ? String(item.date) : (item.year ? String(item.year) : "");
+};
+const place = (item) => [item.event, item.location].filter(x => x !== undefined && x !== null && x !== "").join(" · ");
 
-let current = null;
+const recorded = shown.filter(item => item.video);
+const hero = recorded[0];
+const more = recorded.slice(1, 5);
+
+const groups = [];
+const byTitle = new Map();
+for (const item of shown) {
+  const key = String(item.title ?? "").trim().toLowerCase();
+  if (!byTitle.has(key)) { const g = { title: item.title, items: [] }; byTitle.set(key, g); groups.push(g); }
+  byTitle.get(key).items.push(item);
+}
+
 %>
 
-::: {.list .talk-list .quarto-listing-default}
-
-<% for (const item of shown) { %>
-<% const year = yearOf(item); %>
-<% if (year !== current) { current = year; %>
+<% if (hero) { %>
 
 ```{=html}
-<h2 class="talk-year no-anchor"><%= year %></h2>
+<section class="talk-hero">
+<a class="talk-poster talk-poster-lg no-external" href="<%= hero.video %>" target="_blank" rel="noopener" aria-label="Watch the recording of <%= hero.title %>">
+<% if (hero.image) { %><img src="<%= hero.image %>" alt="" loading="lazy"><% } %>
+<span class="talk-poster-text"><span class="talk-poster-event"><%= hero.event ?? '' %></span></span>
+<span class="talk-play"><svg class="talk-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+</a>
+<div class="talk-hero-body">
+<span class="talk-eyebrow">Latest recording</span>
+<h2 class="talk-hero-title no-anchor"><%= hero.title %></h2>
+<p class="talk-hero-meta"><%= [place(hero), longDate(hero)].filter(Boolean).join(" · ") %></p>
+<div class="talk-buttons">
+<a class="btn talk-btn-watch no-external" href="<%= hero.video %>" target="_blank" rel="noopener"><svg class="talk-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Watch recording</a>
+<a class="btn btn-outline-secondary no-external" href="<%= link(hero) %>">Slides</a>
+<% if (hero.source) { %><a class="btn btn-outline-secondary no-external" href="<%= hero.source %>" target="_blank" rel="noopener">Code</a><% } %>
+</div>
+</div>
+</section>
 ```
 
 <% } %>
-<% const metaLine = [item.event, item.location, item.date].filter(x => x !== undefined && x !== null && x !== "").join(" · "); %>
-<% const icons = asList(item.links).slice(); %>
-<% if (link(item)) { icons.push({text: "Slides", href: link(item), icon: "easel"}); } %>
-<% if (item.source) { icons.push({text: "Source", href: item.source, icon: "github"}); } %>
-
-::: {.talk-card .quarto-post <%= metadataAttrs(item) %>}
+<% if (more.length) { %>
 
 ```{=html}
-<a class="talk-thumb<%= item.image ? '' : ' talk-noimg' %> no-external" href="<%= link(item) %>" tabindex="-1" aria-hidden="true">
-<% if (item.image) { %><img loading="lazy" src="<%= item.image %>" class="thumbnail-image" alt="<%= item['image-alt'] ?? '' %>"><% } else { %><span><%= item.title %></span><% } %>
+<section class="talk-recordings">
+<h2 class="talk-section-title no-anchor">More recordings</h2>
+<div class="talk-recordings-grid">
+<% for (const item of more) { %>
+<a class="talk-recording no-external" href="<%= item.video %>" target="_blank" rel="noopener">
+<span class="talk-poster">
+<% if (item.image) { %><img src="<%= item.image %>" alt="" loading="lazy"><% } %>
+<span class="talk-poster-text"><span class="talk-poster-event"><%= item.event ?? '' %></span></span>
+<span class="talk-play"><svg class="talk-play-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+</span>
+<span class="talk-recording-title"><%= item.title %></span>
+<span class="talk-recording-date"><%= longDate(item) %></span>
 </a>
-<div class="talk-body">
-<h3 class="no-anchor listing-title"><a href="<%= link(item) %>" class="no-external"><%= item.title %></a></h3>
-<% if (item.subtitle) { %><div class="talk-subtitle listing-subtitle"><%= item.subtitle %></div><% } %>
-<% if (metaLine) { %><div class="talk-meta listing-event"><%= metaLine %></div><% } %>
-<% if (item.kind) { %><div class="talk-kind listing-kind"><%= item.kind %></div><% } %>
-<% if (item.description) { %><span class="listing-description d-none"><%= item.description %></span><% } %>
-<% if (item.categories && item.categories.length) { %>
+<% } %>
+</div>
+</section>
+```
+
+<% } %>
+
+```{=html}
+<h2 class="talk-section-title talk-all-title no-anchor">All talks</h2>
+```
+
+::: {.list .talk-groups .quarto-listing-default}
+
+<% for (const g of groups) { %>
+<% const first = g.items[0]; %>
+
+::: {.talk-group .quarto-post <%= metadataAttrs(first) %>}
+
+```{=html}
+<h3 class="talk-group-title no-anchor listing-title"><a href="<%= link(first) %>" class="no-external"><%= g.title %></a></h3>
+<% if (first.subtitle) { %><div class="talk-subtitle listing-subtitle"><%= first.subtitle %></div><% } %>
+<% if (first.description) { %><span class="listing-description d-none"><%= first.description %></span><% } %>
+<% if (first.kind) { %><span class="listing-kind d-none"><%= first.kind %></span><% } %>
+<div class="talk-deliveries">
+<% for (const item of g.items) { %>
+<div class="talk-delivery">
+<span class="talk-date listing-date"><%= longDate(item) %></span>
+<span class="talk-where listing-event"><%= place(item) %><% if (item.kind) { %> <span class="talk-kind"><%= item.kind %></span><% } %></span>
+<span class="talk-links">
+<% if (item.video) { %><a class="talk-video no-external" href="<%= item.video %>" target="_blank" rel="noopener"><i class="bi bi-play-circle-fill"></i> Video</a><% } %>
+<% if (link(item)) { %><a class="no-external" href="<%= link(item) %>"><i class="bi bi-easel"></i> Slides</a><% } %>
+<% for (const l of asList(item.links)) { %><a class="no-external" href="<%= l.href %>"<% if (external(l.href)) { %> target="_blank" rel="noopener"<% } %>><% if (l.icon) { %><i class="bi bi-<%= l.icon %>"></i> <% } %><%= l.text %></a><% } %>
+<% if (item.source) { %><a class="talk-source no-external" href="<%= item.source %>" target="_blank" rel="noopener"><i class="bi bi-code-slash"></i> Code</a><% } %>
+</span>
+</div>
+<% } %>
+</div>
+<% if (first.categories && first.categories.length) { %>
 <div class="listing-categories">
-<% for (const category of item.categories) { %>
+<% for (const category of first.categories) { %>
 <div class="listing-category" onclick="window.quartoListingCategory('<%= utils.b64encode(category) %>'); return false;"><%= category %></div>
 <% } %>
 </div>
 <% } %>
-<div class="talk-links">
-<% for (const l of icons) { %>
-<a href="<%= l.href %>"<% if (!String(l.href).startsWith('/')) { %> target="_blank" rel="noopener"<% } %> class="no-external"><% if (l.icon) { %><i class="bi bi-<%= l.icon %>"></i> <% } %><%= l.text %></a>
-<% } %>
-</div>
-</div>
 ```
 
 :::

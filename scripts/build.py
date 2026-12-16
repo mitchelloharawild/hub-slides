@@ -73,7 +73,7 @@ MAX_UNFETCHABLE = 3
 MAX_BROKEN = 20
 HUB_PAGES = ("index.qmd", "about.qmd", "404.qmd")
 COPY_SKIP = {".nojekyll", "CNAME"}
-HUB_KEYS = {"slug", "listed", "entry", "exclude"}
+HUB_KEYS = {"slug", "listed", "entry", "exclude", "video"}
 
 
 class DeckError(Exception):
@@ -781,6 +781,8 @@ def listing_item(root: Path, slug: str, rec: dict) -> tuple[dict, list[str]]:
             if item["href"]:
                 links.append(item)
 
+    video = video_of(rec.get("source_metadata")) or video_of(meta)
+
     repo = syncmod.repo_from_url(rec.get("url"))
     source = f"{GITHUB}/{repo}" if repo else rec.get("url")
     item = {
@@ -798,11 +800,18 @@ def listing_item(root: Path, slug: str, rec: dict) -> tuple[dict, list[str]]:
         "href": f"/{slug}/",
         "path": f"/{slug}/",
         "links": links,
+        "video": video,
         "source": source,
         "published": rec.get("published"),
         "form": rec["form"],
     }
     return item, used
+
+
+def video_of(meta) -> str | None:
+    """`slides-hub: video`, the recording's URL, from a deck's metadata."""
+    h = meta.get("slides-hub") if isinstance(meta, dict) else None
+    return text_of(h.get("video")) if isinstance(h, dict) else None
 
 
 LINK_SCHEMES = ("http", "https", "mailto")
@@ -824,9 +833,15 @@ def listing_link(ref) -> str | None:
 
 def filter_links(items: list[dict]) -> int:
     """Drop listing links listing_link refuses (href, image, links[].href,
-    in place; `source` is the hub's own. Returns how many were dropped."""
+    in place; `source` is the hub's own) and a `video` that isn't http: or
+    https:. Returns how many were dropped."""
     dropped = 0
     for item in items:
+        video = item.get("video")
+        if video is not None and (listing_link(video) is None
+                                  or not re.match(r"\s*https?:", str(video), re.I)):
+            item["video"] = None
+            dropped += 1
         for key in ("href", "path", "image"):
             if item.get(key) is not None and listing_link(item[key]) is None:
                 item[key] = None
@@ -1036,6 +1051,10 @@ class Builder:
                    manifest=info["manifest"], form="placeholder", published=None,
                    rendered=None, documents=None, broken_links=[])
         rec["listed"] = listed_of(rec["metadata"], slug)
+        # The default branch's front matter, read at every resolve: a bundle's
+        # metadata is fixed when the deck is published, but a recording comes
+        # later (`slides-hub: video`).
+        rec["source_metadata"] = merged_frontmatter(deck.get("frontmatter"))
         if rec["served"] is None:
             return rec
         committed = self.trees.info(rec["served"]).get("committed")
