@@ -805,10 +805,21 @@ def cmd_remove(args) -> int:
     decks = load_decks()
     clean_index_check()
     d = require_deck(decks, args.slug)
+    # redirects to the deck go with it (an `x: <slug>` left behind names no deck)
+    redirects = load_redirects()
+    cfg = Path(HUB_CONFIG)
+    edited, dropped = None, []
+    if args.slug in redirects.values():
+        edited, dropped = drop_redirects(cfg.read_text(encoding="utf-8"), args.slug)
+        check_edited(edited, {k: v for k, v in redirects.items() if v != args.slug})
     git("config", "-f", ".gitmodules", "--remove-section", f"submodule.{args.slug}")
     if d["current"]:
         git("update-index", "--force-remove", "--", d["path"])
     stage_gitmodules()
+    if edited is not None:
+        cfg.write_text(edited, encoding="utf-8")
+        git("add", HUB_CONFIG)
+        log(f"dropped the redirect(s) to {args.slug}: {', '.join(dropped)}")
     if Path(d["path"]).exists() and any(Path(d["path"]).iterdir()):
         log(f"note: {d['path']} is still checked out; delete it by hand if you like")
     print_commit(f"Remove {args.slug}")
@@ -869,18 +880,16 @@ def move_gitlink(old_path: str, new_path: str, sha: str | None) -> None:
 REDIRECT_ENTRY = re.compile(r"^(\s+)([^\s:#][^:#]*?)\s*:\s*([^\s#]+)\s*(#.*)?$")
 
 
-def edit_redirects(text: str, old: str, new: str) -> str:
-    """`text` of _quarto.yml with `old: new` added to `slides-hub: redirects:`,
-    existing `x: old` rewritten to `x: new`, and `new: new` dropped. Line based,
-    so the rest of the file and its comments stay as they are."""
-    lines = text.splitlines()
+def redirect_block(lines: list[str]):
+    """Where `slides-hub: redirects:` is in `lines` (of _quarto.yml):
+    (hub_i, end, red_i, entries), the line of `slides-hub:` (None if absent),
+    the end of its block, the line of `redirects:` (None if absent) and the
+    lines of its `old: new` entries. An empty flow map (`redirects: {}`) is
+    rewritten in `lines` as an empty block map."""
     hub_i = next((i for i, l in enumerate(lines) if re.match(r"^slides-hub\s*:\s*(#.*)?$", l)),
                  None)
     if hub_i is None:
-        if lines and lines[-1].strip():
-            lines.append("")
-        lines += ["slides-hub:", "  redirects:", f"    {old}: {new}"]
-        return "\n".join(lines) + "\n"
+        return None, len(lines), None, []
     # the block: following lines that are indented, blank or comments
     end = hub_i + 1
     while end < len(lines) and (not lines[end].strip() or lines[end][0] in " \t"
@@ -900,33 +909,49 @@ def edit_redirects(text: str, old: str, new: str) -> str:
             raise HubError("can't edit `slides-hub: redirects:` in _quarto.yml: write it as "
                            "a block map (one `old: new` per line)")
     if red_i is None:
+        return hub_i, end, None, []
+    red_indent = len(lines[red_i]) - len(lines[red_i].lstrip())
+    entries = []
+    for j in range(red_i + 1, end):
+        line = lines[j]
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if len(line) - len(line.lstrip()) <= red_indent:
+            break
+        if not REDIRECT_ENTRY.match(line):
+            raise HubError(f"can't edit `slides-hub: redirects:` in _quarto.yml (line {j + 1})")
+        entries.append(j)
+    return hub_i, end, red_i, entries
+
+
+def entry_key_value(line: str) -> tuple[str, str]:
+    m = REDIRECT_ENTRY.match(line)
+    return m.group(2).strip().strip("\"'"), m.group(3).strip().strip("\"'")
+
+
+def edit_redirects(text: str, old: str, new: str) -> str:
+    """`text` of _quarto.yml with `old: new` added to `slides-hub: redirects:`,
+    existing `x: old` rewritten to `x: new`, and `new: new` dropped. Line based,
+    so the rest of the file and its comments stay as they are."""
+    lines = text.splitlines()
+    hub_i, end, red_i, entries = redirect_block(lines)
+    if hub_i is None:
+        if lines and lines[-1].strip():
+            lines.append("")
+        lines += ["slides-hub:", "  redirects:", f"    {old}: {new}"]
+        return "\n".join(lines) + "\n"
+    if red_i is None:
         child = next((re.match(r"^(\s+)", lines[i]).group(1) for i in range(hub_i + 1, end)
                       if lines[i].strip() and not lines[i].lstrip().startswith("#")), "  ")
         lines[hub_i + 1:hub_i + 1] = [f"{child}redirects:", f"{child}{child}{old}: {new}"]
         return "\n".join(lines) + "\n"
     red_indent = len(lines[red_i]) - len(lines[red_i].lstrip())
-    j = red_i + 1
-    entries = []
-    entry_indent = None
-    while j < end:
-        line = lines[j]
-        if not line.strip() or line.lstrip().startswith("#"):
-            j += 1
-            continue
-        ind = len(line) - len(line.lstrip())
-        if ind <= red_indent:
-            break
-        m = REDIRECT_ENTRY.match(line)
-        if not m:
-            raise HubError(f"can't edit `slides-hub: redirects:` in _quarto.yml (line {j + 1})")
-        entry_indent = entry_indent or m.group(1)
-        entries.append(j)
-        j += 1
-    entry_indent = entry_indent or " " * (red_indent + 2)
+    entry_indent = (REDIRECT_ENTRY.match(lines[entries[0]]).group(1) if entries
+                    else " " * (red_indent + 2))
     drop = []
     for k in entries:
         m = REDIRECT_ENTRY.match(lines[k])
-        key, value = m.group(2).strip().strip("\"'"), m.group(3).strip().strip("\"'")
+        key, value = entry_key_value(lines[k])
         if value == old:
             if key == new:
                 drop.append(k)
@@ -939,6 +964,30 @@ def edit_redirects(text: str, old: str, new: str) -> str:
     for k in sorted(drop, reverse=True):
         del lines[k]
     return "\n".join(lines) + "\n"
+
+
+def drop_redirects(text: str, target: str) -> tuple[str, list[str]]:
+    """`text` of _quarto.yml without the `x: target` entries of `slides-hub:
+    redirects:`, and the old slugs dropped. Line based, as edit_redirects."""
+    lines = text.splitlines()
+    _, _, _, entries = redirect_block(lines)
+    drop = [k for k in entries if entry_key_value(lines[k])[1] == target]
+    dropped = [entry_key_value(lines[k])[0] for k in drop]
+    for k in reversed(drop):
+        del lines[k]
+    return "\n".join(lines) + "\n", dropped
+
+
+def check_edited(edited: str, want: dict[str, str]) -> None:
+    """Refuse unless `edited` (_quarto.yml) reads back with exactly the
+    redirects `want`."""
+    try:
+        got = ((yaml.safe_load(edited) or {}).get("slides-hub") or {}).get("redirects") or {}
+    except yaml.YAMLError as e:
+        raise HubError(f"editing _quarto.yml would make it invalid YAML ({e}); nothing changed")
+    if {str(k): v for k, v in got.items()} != want:
+        raise HubError(f"editing the redirects in _quarto.yml went wrong (got {got}, expected "
+                       f"{want}); nothing changed")
 
 
 def cmd_rename(args) -> int:
@@ -966,13 +1015,7 @@ def cmd_rename(args) -> int:
     cfg = Path(HUB_CONFIG)
     text = cfg.read_text(encoding="utf-8") if cfg.is_file() else ""
     edited = edit_redirects(text, old, new)
-    try:
-        got = ((yaml.safe_load(edited) or {}).get("slides-hub") or {}).get("redirects") or {}
-    except yaml.YAMLError as e:
-        raise HubError(f"editing _quarto.yml would make it invalid YAML ({e}); nothing changed")
-    if {str(k): v for k, v in got.items()} != want:
-        raise HubError(f"editing the redirects in _quarto.yml went wrong (got {got}, expected "
-                       f"{want}); nothing changed")
+    check_edited(edited, want)
     new_path = f"{SRC}/{new}"
     move_gitlink(d["path"], new_path, d["current"])
     # git mv may have rewritten the old section's path already

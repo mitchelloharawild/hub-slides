@@ -658,6 +658,36 @@ class TestHandEdits(HubRepo):
         self.assertEqual(sync.read_gitlinks(), {"_src/b": sha(2)})
         self.assertEqual(self.main("remove", "zzz"), 1)
 
+    def test_remove_drops_its_redirects(self):
+        Path("_quarto.yml").write_text(
+            "project:\n  type: website\n\nslides-hub:\n  redirects:\n"
+            "    # old names\n    x: a   # renamed\n    y: b\n    z: a\nnext: 1\n")
+        self.assertEqual(self.main("remove", "a"), 0, self.err)
+        self.assertEqual(Path("_quarto.yml").read_text(),
+                         "project:\n  type: website\n\nslides-hub:\n  redirects:\n"
+                         "    # old names\n    y: b\nnext: 1\n")
+        self.assertIn("dropped the redirect(s) to a: x, z", self.err)
+        self.assertIn("_quarto.yml", sync.staged_paths())
+        sync.load_decks()
+        # the last one leaves an empty map
+        self.assertEqual(self.main("remove", "b"), 0, self.err)
+        self.assertEqual(sync.load_redirects(), {})
+        self.assertEqual(sync.load_decks(), {})
+
+    def test_remove_without_redirects_leaves_quarto_yml(self):
+        before = Path("_quarto.yml").read_text()
+        self.assertEqual(self.main("remove", "a"), 0, self.err)
+        self.assertEqual(Path("_quarto.yml").read_text(), before)
+        self.assertNotIn("_quarto.yml", sync.staged_paths())
+
+    def test_remove_refused_when_redirects_cant_be_edited(self):
+        Path("_quarto.yml").write_text("slides-hub:\n  redirects: {x: a}\n")
+        before = Path(".gitmodules").read_text()
+        self.assertEqual(self.main("remove", "a"), 1)
+        self.assertIn("block map", self.err)
+        self.assertEqual(Path(".gitmodules").read_text(), before)
+        self.assertEqual(sync.staged_paths(), [])
+
     def test_branch(self):
         self.gh.repo("owner/talk-a", branches={"main": (sha(3), "x")})
         self.assertEqual(self.main("branch", "a", "main"), 0, self.err)
