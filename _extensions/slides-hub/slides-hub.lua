@@ -10,7 +10,7 @@
 
 local SITE = "https://slides.mitchelloharawild.com/"
 
-local KNOWN_KEYS = { slug = true, listed = true, entry = true, exclude = true }
+local KNOWN_KEYS = { slug = true, listed = true, entry = true, exclude = true, video = true }
 
 local RESERVED = {
   "index", "about", "404", "search", "listings", "sitemap", "robots",

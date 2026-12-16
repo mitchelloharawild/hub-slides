@@ -98,12 +98,15 @@ citation:
 slides-hub:
   slug: user2026          # the deck's folder on the hub
   # listed: false         # served, but not listed
+  # video: https://www.youtube.com/watch?v=…   # the recording, when there is one
 ---
 ```
 
 `slides-hub:` keys: `slug` (`^[A-Za-z0-9][A-Za-z0-9-]*$`), `listed`
-(default `true`), `entry` (decks without a bundle only) and `exclude`
-(`_quarto.yml` only).
+(default `true`), `entry` (decks without a bundle only), `exclude`
+(`_quarto.yml` only) and `video` (an http(s) link to the recording). The hub
+reads `video` from the default branch at every sync, so a recording can be
+added after the deck is published, without publishing again.
 
 ## Publishing
 
