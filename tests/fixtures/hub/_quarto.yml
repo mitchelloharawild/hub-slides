@@ -29,6 +29,6 @@ format:
 filters:
   - _filters/shared-media.lua
 
-slides-hub:
+hub:
   redirects:
     old-a: deck-a   # renamed

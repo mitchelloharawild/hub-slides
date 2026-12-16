@@ -2,7 +2,7 @@
 format: letterbox-revealjs
 pagetitle: "A deck with an extension format"
 date: 2026-02-02
-slides-hub:
+hub:
   slug: deck-ext
 ---
 

@@ -37,7 +37,7 @@ from pathlib import Path
 LABELS = {
     "as-published": ("fbca04", "A deck the hub couldn't render, served as published"),
     "unservable": ("d93f0b", "A deck whose new commit can't be served"),
-    "slug": ("c5def5", "A deck whose slides-hub: slug differs from its folder"),
+    "slug": ("c5def5", "A deck whose hub: slug differs from its folder"),
     "size": ("b60205", "The site is close to GitHub Pages' size limit"),
 }
 MARKER_RE = re.compile(r"<!--\s*slides-hub:\s*(as-published|unservable|slug|size)(?:\s+(\S+))?\s*-->")
@@ -196,7 +196,7 @@ def issue_body(label, slug, outcome, pins):
                   "Reason:", "", fence(truncate(u.get("reason")))]
     elif label == "slug":
         s = d.get("slug") or {}
-        lines += [f"**{slug}** declares `slides-hub: slug: {s.get('declared')}`, but it is "
+        lines += [f"**{slug}** declares `hub: slug: {s.get('declared')}`, but it is "
                   f"served at `{s.get('path')}/`. The deck stays where it is until the front "
                   "matter is corrected or the deck is moved with "
                   f"`python3 scripts/sync.py rename {slug} <new>`.", ""]

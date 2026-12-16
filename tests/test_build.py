@@ -49,7 +49,7 @@ def gh_output(path: Path) -> dict:
 
 
 XARINGAN_FM = ("title: My talk from main\ndate: 2019-07-10\nauthor: Someone Else\n"
-               "categories: [old]\nslides-hub:\n  slug: xar\n")
+               "categories: [old]\nhub:\n  slug: xar\n")
 
 
 # ---------------------------------------------------------------------------
@@ -100,9 +100,9 @@ class TestHelpers(unittest.TestCase):
             with contextlib.redirect_stderr(io.StringIO()):
                 return build.load_redirects(t, decks, warnings), warnings
 
-        self.assertEqual(load("slides-hub:\n  redirects:\n    old-a: deck-a\n"),
+        self.assertEqual(load("hub:\n  redirects:\n    old-a: deck-a\n"),
                          ({"old-a": "deck-a"}, []))
-        got, warnings = load("slides-hub:\n  redirects:\n    old-a: deck-a\n    old: gone\n"
+        got, warnings = load("hub:\n  redirects:\n    old-a: deck-a\n    old: gone\n"
                              "    Deck-B: deck-a\n    bad_old: deck-a\n    lst: [x]\n")
         self.assertEqual(got, {"old-a": "deck-a"})
         self.assertEqual(warnings, [
@@ -110,13 +110,13 @@ class TestHelpers(unittest.TestCase):
             "invalid redirect, skipped: Deck-B is a current deck's slug",
             "invalid redirect, skipped: 'bad_old' doesn't match ^[A-Za-z0-9][A-Za-z0-9-]*$",
             "invalid redirect, skipped: lst: ['x'] isn't a current deck"])
-        got, warnings = load("slides-hub:\n  redirects: [old-a, deck-a]\n")
+        got, warnings = load("hub:\n  redirects: [old-a, deck-a]\n")
         self.assertEqual((got, len(warnings)), ({}, 1))
         self.assertIn("must be a map; no redirects written", warnings[0])
-        got, warnings = load("slides-hub: [\n")
+        got, warnings = load("hub: [\n")
         self.assertEqual((got, len(warnings)), ({}, 1))
         self.assertIn("can't read _quarto.yml", warnings[0])
-        self.assertEqual(load("slides-hub:\n  redirects:\n"), ({}, []))
+        self.assertEqual(load("hub:\n  redirects:\n"), ({}, []))
         cfg.unlink()
         self.assertEqual(build.load_redirects(t, decks, []), {})
 
@@ -222,13 +222,13 @@ class TestHelpers(unittest.TestCase):
         s = build.slug_status
         self.assertEqual(s("a", {}, set()),
                          {"path": "a", "declared": None, "mismatch": False, "reason": None})
-        self.assertFalse(s("a", {"slides-hub": {"slug": "a"}}, set())["mismatch"])
-        self.assertTrue(s("a", {"slides-hub": {"slug": "A"}}, set())["mismatch"])
-        r = s("a", {"slides-hub": {"slug": "bad slug"}}, set())
+        self.assertFalse(s("a", {"hub": {"slug": "a"}}, set())["mismatch"])
+        self.assertTrue(s("a", {"hub": {"slug": "A"}}, set())["mismatch"])
+        r = s("a", {"hub": {"slug": "bad slug"}}, set())
         self.assertTrue(r["mismatch"])
         self.assertIn("invalid slug", r["reason"])
-        self.assertIn("reserved", s("about", {"slides-hub": {"slug": "about"}}, set())["reason"])
-        self.assertIn("reserved", s("x", {"slides-hub": {"slug": "scripts2"}}, {"scripts2"})["reason"])
+        self.assertIn("reserved", s("about", {"hub": {"slug": "about"}}, set())["reason"])
+        self.assertIn("reserved", s("x", {"hub": {"slug": "scripts2"}}, {"scripts2"})["reason"])
 
     def test_listing_item_fallbacks(self):
         d = Path(tempfile.mkdtemp())
@@ -264,14 +264,14 @@ class TestHelpers(unittest.TestCase):
                              ("Cited", ["a", "b"], "Abs"))
             self.assertEqual(item["links"], [{"text": "Paper", "href": "/x/paper.pdf"}])
             self.assertIsNone(item["video"])
-            rec["metadata"]["slides-hub"] = {"video": "https://youtu.be/bundled"}
+            rec["metadata"]["hub"] = {"video": "https://youtu.be/bundled"}
             item, _ = build.listing_item(d, "x", rec)
             self.assertEqual(item["video"], "https://youtu.be/bundled")
             # the default branch's front matter wins: a recording comes after publishing
-            rec["source_metadata"] = {"slides-hub": {"slug": "x", "video": "https://youtu.be/new"}}
+            rec["source_metadata"] = {"hub": {"slug": "x", "video": "https://youtu.be/new"}}
             item, _ = build.listing_item(d, "x", rec)
             self.assertEqual(item["video"], "https://youtu.be/new")
-            rec["source_metadata"] = {"slides-hub": "not a map"}
+            rec["source_metadata"] = {"hub": "not a map"}
             item, _ = build.listing_item(d, "x", rec)
             self.assertEqual(item["video"], "https://youtu.be/bundled")
         finally:
@@ -813,7 +813,7 @@ class TestBuild(unittest.TestCase):
     def test_slug_mismatch(self):
         s = self.decks["deck-b"]["slug"]
         self.assertEqual((s["declared"], s["mismatch"]), ("deck-bee", True))
-        self.assertIn("unknown key(s) under slides-hub: colour", self.result.stderr)
+        self.assertIn("unknown key(s) under hub: colour", self.result.stderr)
 
     # -- listing, hub pages, redirects, cache -------------------------------------
 

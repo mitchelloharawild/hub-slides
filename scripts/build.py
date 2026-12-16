@@ -76,7 +76,7 @@ MAX_UNFETCHABLE = 3
 MAX_BROKEN = 20
 HUB_PAGES = ("index.qmd", "about.qmd", "404.qmd")
 COPY_SKIP = {".nojekyll", "CNAME"}
-HUB_KEYS = {"slug", "listed", "entry", "exclude", "video"}
+HUB_KEYS = {"repo", "url", "slug", "listed", "entry", "exclude", "video"}
 
 
 class DeckError(Exception):
@@ -620,22 +620,24 @@ def merged_frontmatter(fm) -> dict:
 
 
 def hub_key(meta: dict, slug: str) -> dict:
-    h = meta.get("slides-hub") if isinstance(meta, dict) else None
+    h = stagemod.hub_meta(meta)
     if h is None:
         return {}
+    if isinstance(meta, dict) and "hub" not in meta:
+        warn(f"{slug}: `slides-hub` is the old name of the `hub` key; rename it")
     if not isinstance(h, dict):
-        warn(f"{slug}: `slides-hub` must be a map; ignored")
+        warn(f"{slug}: `hub` must be a map; ignored")
         return {}
     unknown = set(map(str, h)) - HUB_KEYS
     if unknown:
-        warn(f"{slug}: unknown key(s) under slides-hub: {', '.join(sorted(unknown))}")
+        warn(f"{slug}: unknown key(s) under hub: {', '.join(sorted(unknown))}")
     return h
 
 
 def listed_of(meta: dict, slug: str) -> bool:
     v = hub_key(meta, slug).get("listed", True)
     if not isinstance(v, bool):
-        warn(f"{slug}: slides-hub: listed must be true or false; treated as true")
+        warn(f"{slug}: hub: listed must be true or false; treated as true")
         return True
     return v
 
@@ -645,7 +647,7 @@ def entry_of(meta: dict, slug: str) -> str:
     if v is None:
         return "index.html"
     if not stagemod.safe_rel(v):
-        warn(f"{slug}: slides-hub: entry {v!r} isn't a safe relative path; index.html used")
+        warn(f"{slug}: hub: entry {v!r} isn't a safe relative path; index.html used")
         return "index.html"
     return v
 
@@ -851,8 +853,8 @@ def pick_image(slug: str, rec: dict, meta: dict, fetch, shared: dict) -> str | N
 
 
 def video_of(meta) -> str | None:
-    """`slides-hub: video`, the recording's URL, from a deck's metadata."""
-    h = meta.get("slides-hub") if isinstance(meta, dict) else None
+    """`hub: video`, the recording's URL, from a deck's metadata."""
+    h = stagemod.hub_meta(meta)
     return text_of(h.get("video")) if isinstance(h, dict) else None
 
 
@@ -966,12 +968,12 @@ def load_redirects(root: Path, slugs, warnings: list[str]) -> dict[str, str]:
     except yaml.YAMLError as e:
         skip(f"invalid redirects: can't read _quarto.yml ({e}); no redirects written")
         return {}
-    hub = (cfg or {}).get("slides-hub") if isinstance(cfg, dict) else None
+    hub = (cfg or {}).get("hub") if isinstance(cfg, dict) else None
     red = (hub or {}).get("redirects") if isinstance(hub, dict) else None
     if red is None:
         return {}
     if not isinstance(red, dict):
-        skip("invalid redirects: `slides-hub: redirects:` must be a map; no redirects written")
+        skip("invalid redirects: `hub: redirects:` must be a map; no redirects written")
         return {}
     red = {str(k): (v if isinstance(v, str) else repr(v)) for k, v in red.items()}
     for old, why in syncmod.redirect_problems(red, set(slugs)).items():
@@ -1031,7 +1033,7 @@ class Builder:
         else:
             meta = merged_frontmatter(deck.get("frontmatter"))
         if manifest is not None:
-            # a bundle's entry is its main document's output; `slides-hub:
+            # a bundle's entry is its main document's output; `hub:
             # entry` applies only to unbundled trees
             entry = manifest["documents"][manifest["main"]]["output"]
         elif merr is not None:
@@ -1095,7 +1097,7 @@ class Builder:
         rec["listed"] = listed_of(rec["metadata"], slug)
         # The default branch's front matter, read at every resolve: a bundle's
         # metadata is fixed when the deck is published, but a recording comes
-        # later (`slides-hub: video`).
+        # later (`hub: video`).
         rec["source_metadata"] = merged_frontmatter(deck.get("frontmatter"))
         rec["source_ref"] = (deck.get("frontmatter") or {}).get("ref")
         if rec["served"] is None:

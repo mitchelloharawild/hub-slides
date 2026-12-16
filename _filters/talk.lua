@@ -21,7 +21,7 @@ function Pandoc(doc)
   if not quarto.doc.is_format("html") then return nil end
   local meta = doc.meta
   local hub = meta.hub
-  if hub == nil then return nil end
+  if hub == nil or hub.slug == nil then return nil end
 
   local changed = false
 

@@ -44,7 +44,7 @@ SLUG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9-]*$")
 DOC_SUFFIXES = {".qmd", ".md", ".ipynb", ".rmd", ".rmarkdown"}
 METADATA_KEYS = ["pagetitle", "title", "subtitle", "author", "date", "description",
                  "abstract", "categories", "keywords", "image", "citation", "other-links",
-                 "slides-hub"]
+                 "hub", "slides-hub"]
 
 
 class StageError(Exception):
@@ -488,8 +488,16 @@ def force_unembedded(doc: Path, freeze_dir: Path) -> bool:
 # staging
 
 
+def hub_meta(meta):
+    """A deck's `hub` key. The earlier `slides-hub` key is still read when
+    there is no `hub`."""
+    if not isinstance(meta, dict):
+        return None
+    return meta["hub"] if "hub" in meta else meta.get("slides-hub")
+
+
 def listed_value(meta: dict) -> bool:
-    hub = meta.get("slides-hub") if isinstance(meta, dict) else None
+    hub = hub_meta(meta)
     v = hub.get("listed", True) if isinstance(hub, dict) else True
     return v if isinstance(v, bool) else True
 
@@ -588,9 +596,14 @@ def stage(slug: str, tree: Path, root: Path | None = None, *, commit: str | None
     meta["format"] = formats
     meta["search"] = False
     url = site_url(root)
+    meta.pop("slides-hub", None)
+    own_hub = meta.get("hub") if isinstance(meta.get("hub"), dict) else {}
+    # the deck's own `hub:` (its hub's `repo`, `listed`, …) is kept; these are
+    # added to it. `source` is the talk's repository: `hub.repo` is the hub's.
     meta["hub"] = {
+        **own_hub,
         "slug": slug,
-        "repo": repo,
+        "source": repo,
         "commit": commit or manifest.get("commit"),
         "published": published,
         "canonical": f"{url}{slug}/",

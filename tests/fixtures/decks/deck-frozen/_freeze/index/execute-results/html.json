@@ -2,7 +2,7 @@
   "hash": "4b32925c7a6c7029d2ec825b8faedac9",
   "result": {
     "engine": "knitr",
-    "markdown": "---\nformat:\n  revealjs:\n    embed-resources: true\npagetitle: \"A frozen deck\"\ndate: 2026-03-01\nslides-hub:\n  slug: deck-frozen\n  listed: false\n---\n\n## Frozen\n\n\n::: {.cell}\n::: {.cell-output .cell-output-stdout}\n\n```\n[1] 5\n```\n\n\n:::\n:::\n\n\nThe mean is 5.\n",
+    "markdown": "---\nformat:\n  revealjs:\n    embed-resources: true\npagetitle: \"A frozen deck\"\ndate: 2026-03-01\nhub:\n  slug: deck-frozen\n  listed: false\n---\n\n## Frozen\n\n\n::: {.cell}\n::: {.cell-output .cell-output-stdout}\n\n```\n[1] 5\n```\n\n\n:::\n:::\n\n\nThe mean is 5.\n",
     "supporting": [],
     "filters": [
       "rmarkdown/pagebreak.lua"

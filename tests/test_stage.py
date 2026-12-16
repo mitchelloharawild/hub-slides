@@ -53,7 +53,7 @@ class StageTestCase(unittest.TestCase):
              "rendered": "2026-07-09T09:12:44+02:00", "commit": "a" * 40,
              "documents": {"index.qmd": {"output": "index.html",
                                          "formats": ["letterbox-revealjs"]}},
-             "main": "index.qmd", "metadata": {"slides-hub": {"slug": "deck"}}}
+             "main": "index.qmd", "metadata": {"hub": {"slug": "deck"}}}
         m.update(over)
         (self.tree / "_hub" / "manifest.json").write_text(json.dumps(m))
         return m
@@ -177,12 +177,12 @@ class TestStage(StageTestCase):
         self.assertIs(meta["search"], False)
         self.assertNotIn("draft", meta)
         self.assertEqual(meta["hub"], {
-            "slug": "deck", "repo": "o/t", "commit": "b" * 40,
+            "slug": "deck", "source": "o/t", "commit": "b" * 40,
             "published": "2026-07-09T07:12:44Z",
             "canonical": "https://slides.example.org/deck/", "main": "index.qmd"})
 
     def test_unlisted_is_draft(self):
-        self.manifest(metadata={"slides-hub": {"listed": False}}, documents={
+        self.manifest(metadata={"hub": {"listed": False}}, documents={
             "index.qmd": {"output": "index.html", "formats": ["revealjs"]}})
         self.stage()
         meta = yaml.safe_load((self.root / "deck/_metadata.yml").read_text())
@@ -458,11 +458,11 @@ class TestHelpers(unittest.TestCase):
                    "metadata": {"categories": ["a"], "date": "2020-01-01"},
                    "format": "revealjs"}
         front = {"title": "Xaringan title", "date": "2019-07-10", "output": "x",
-                 "slides-hub": {"slug": "s"}}
+                 "hub": {"slug": "s"}}
         meta = stage.deck_metadata(project, front)
         self.assertEqual(meta, {"pagetitle": "Xaringan title", "title": "Xaringan title",
                                 "author": "P", "date": "2019-07-10", "categories": ["a"],
-                                "slides-hub": {"slug": "s"}})
+                                "hub": {"slug": "s"}})
         self.assertEqual(stage.deck_metadata(None, {"pagetitle": "P", "title": "T"})["pagetitle"],
                          "P")
 

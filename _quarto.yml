@@ -50,7 +50,7 @@ filters:
   - _filters/talk.lua
 
 # Written by `scripts/sync.py rename` (old slug: new slug); don't reorder.
-slides-hub:
+hub:
   redirects:
     iif-osf: osf2025-event
     wombat2025-welcome: wombat2025-event
