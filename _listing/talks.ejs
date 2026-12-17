@@ -29,6 +29,7 @@ const poster = (item) => item.image ?? (youtubeId(item.video) ? `https://i.ytimg
 const recorded = shown.filter(item => item.video);
 const hero = recorded[0];
 const more = recorded.slice(1, 5);
+const moreAll = recorded.slice(1);
 
 const groups = [];
 const byTitle = new Map();
@@ -55,7 +56,7 @@ const olderSpan = olderYears.length
 <% if (hero) { %>
 
 ```{=html}
-<section class="talk-hero">
+<section class="talk-hero" data-talk-search-hide>
 <a class="talk-poster talk-poster-lg no-external" href="<%= hero.video %>" target="_blank" rel="noopener" aria-label="Watch the recording of <%= hero.title %>">
 <% if (poster(hero)) { %><img src="<%= poster(hero) %>" alt="" loading="lazy"><% } %>
 <span class="talk-poster-text"><span class="talk-poster-event"><%= hero.event ?? '' %></span></span>
@@ -75,14 +76,14 @@ const olderSpan = olderYears.length
 ```
 
 <% } %>
-<% if (more.length) { %>
+<% if (moreAll.length) { %>
 
 ```{=html}
-<section class="talk-recordings">
+<section class="talk-recordings" data-talk-search-hide>
 <h2 class="talk-section-title no-anchor">More recordings</h2>
 <div class="talk-recordings-grid">
-<% for (const item of more) { %>
-<a class="talk-recording no-external" href="<%= item.video %>" target="_blank" rel="noopener">
+<% for (const item of moreAll) { %>
+<a class="talk-recording no-external" <%= more.includes(item) ? '' : 'hidden ' %>data-search="<%= [item.title, item.subtitle, item.event, item.location, item.kind, item.description, longDate(item)].filter(Boolean).join(' ').toLowerCase() %>" href="<%= item.video %>" target="_blank" rel="noopener">
 <span class="talk-poster">
 <% if (poster(item)) { %><img src="<%= poster(item) %>" alt="" loading="lazy"><% } %>
 <span class="talk-poster-text"><span class="talk-poster-event"><%= item.event ?? '' %></span></span>
@@ -94,6 +95,31 @@ const olderSpan = olderYears.length
 <% } %>
 </div>
 </section>
+<script>
+(() => {
+  const hero = document.querySelector(".talk-hero");
+  const section = document.querySelector(".talk-recordings");
+  const cards = section ? [...section.querySelectorAll(".talk-recording")] : [];
+  const defaults = cards.map(c => !c.hasAttribute("hidden"));
+  const search = () => document.querySelector(".quarto-listing-filter input, input.search");
+  const update = () => {
+    const box = search();
+    const q = box ? box.value.trim().toLowerCase() : "";
+    if (hero) hero.hidden = Boolean(q);
+    if (!section) return;
+    const terms = q.split(/\s+/).filter(Boolean);
+    let any = false;
+    cards.forEach((c, i) => {
+      const show = terms.length ? terms.every(t => c.dataset.search.includes(t)) : defaults[i];
+      c.hidden = !show;
+      any = any || show;
+    });
+    section.hidden = !any;
+  };
+  document.addEventListener("input", (e) => { if (e.target === search()) update(); });
+  update();
+})();
+</script>
 ```
 
 <% } %>
