@@ -32,11 +32,11 @@ website:
       - about.qmd
     right:
       - icon: github
-        href: https://github.com/mitchelloharawild/slides
+        href: https://github.com/mitchelloharawild/hub-slides
         aria-label: Source repository on GitHub
   page-footer:
     left: "[Mitchell O'Hara-Wild](https://mitchelloharawild.com)"
-    right: "[Source on GitHub](https://github.com/mitchelloharawild/slides)"
+    right: "[Source on GitHub](https://github.com/mitchelloharawild/hub-slides)"
 
 format:
   html:

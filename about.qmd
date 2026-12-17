@@ -12,4 +12,4 @@ so their layout can change a little, but their content stays that of the
 version published from the talk's repository.
 
 The source of this site is at
-[github.com/mitchelloharawild/slides](https://github.com/mitchelloharawild/slides).
+[github.com/mitchelloharawild/hub-slides](https://github.com/mitchelloharawild/hub-slides).
