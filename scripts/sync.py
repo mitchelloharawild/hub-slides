@@ -303,16 +303,16 @@ def load_hub_config() -> dict:
 
 
 def load_redirects() -> dict[str, str]:
-    hub = load_hub_config().get("slides-hub")
+    hub = load_hub_config().get("hub")
     if hub is None:
         return {}
     if not isinstance(hub, dict):
-        raise HubError("invalid redirects: `slides-hub` in _quarto.yml must be a map")
+        raise HubError("invalid redirects: `hub` in _quarto.yml must be a map")
     red = hub.get("redirects")
     if red is None:
         return {}
     if not isinstance(red, dict):
-        raise HubError("invalid redirects: `slides-hub: redirects:` must be a map")
+        raise HubError("invalid redirects: `hub: redirects:` must be a map")
     return {str(k): (v if isinstance(v, str) else repr(v)) for k, v in red.items()}
 
 
@@ -736,7 +736,7 @@ def check_new_slug(slug: str, decks: dict[str, dict], ignore: str | None = None)
     for old, target in load_redirects().items():
         if old.lower() == slug.lower() and not (ignore and target == ignore):
             # renaming back (`rename b a` where `a: b` exists) is allowed
-            raise HubError(f"refused: {slug} is a redirect's old slug (see `slides-hub: "
+            raise HubError(f"refused: {slug} is a redirect's old slug (see `hub: "
                            "redirects:` in _quarto.yml)")
 
 
@@ -773,7 +773,8 @@ def cmd_add(args) -> int:
     if text:
         try:
             m = json.loads(text)
-            slug = (((m.get("metadata") or {}).get("slides-hub")) or {}).get("slug")
+            hub = stagemod.hub_meta(m.get("metadata") or {})
+            slug = hub.get("slug") if isinstance(hub, dict) else None
             where = "the manifest at the head of " + branch
         except (ValueError, AttributeError):
             warn("the branch's _hub/manifest.json isn't readable; trying the front matter")
@@ -785,11 +786,11 @@ def cmd_add(args) -> int:
         except stagemod.StageError:
             project = {}
         meta = stagemod.deck_metadata(project, stagemod.parse_front_matter(fm["document"]))
-        slug = (meta.get("slides-hub") or {}).get("slug") if isinstance(
-            meta.get("slides-hub"), dict) else None
+        hub = stagemod.hub_meta(meta)
+        slug = hub.get("slug") if isinstance(hub, dict) else None
         where = f"the front matter of {fm['source']} on {fm['default_branch']}"
     if slug is None:
-        raise HubError(f"refused: {args.repo} declares no `slides-hub: slug` (looked in the "
+        raise HubError(f"refused: {args.repo} declares no `hub: slug` (looked in the "
                        f"manifest at the head of {branch}, and the front matter of "
                        f"{' or '.join(files)} on the default branch)")
     if not isinstance(slug, str):
@@ -894,12 +895,12 @@ REDIRECT_ENTRY = re.compile(r"^(\s+)([^\s:#][^:#]*?)\s*:\s*([^\s#]+)\s*(#.*)?$")
 
 
 def redirect_block(lines: list[str]):
-    """Where `slides-hub: redirects:` is in `lines` (of _quarto.yml):
-    (hub_i, end, red_i, entries), the line of `slides-hub:` (None if absent),
+    """Where `hub: redirects:` is in `lines` (of _quarto.yml):
+    (hub_i, end, red_i, entries), the line of `hub:` (None if absent),
     the end of its block, the line of `redirects:` (None if absent) and the
     lines of its `old: new` entries. An empty flow map (`redirects: {}`) is
     rewritten in `lines` as an empty block map."""
-    hub_i = next((i for i, l in enumerate(lines) if re.match(r"^slides-hub\s*:\s*(#.*)?$", l)),
+    hub_i = next((i for i, l in enumerate(lines) if re.match(r"^hub\s*:\s*(#.*)?$", l)),
                  None)
     if hub_i is None:
         return None, len(lines), None, []
@@ -919,7 +920,7 @@ def redirect_block(lines: list[str]):
             red_i = i
             break
         if re.match(r"^\s+redirects\s*:", lines[i]):
-            raise HubError("can't edit `slides-hub: redirects:` in _quarto.yml: write it as "
+            raise HubError("can't edit `hub: redirects:` in _quarto.yml: write it as "
                            "a block map (one `old: new` per line)")
     if red_i is None:
         return hub_i, end, None, []
@@ -932,7 +933,7 @@ def redirect_block(lines: list[str]):
         if len(line) - len(line.lstrip()) <= red_indent:
             break
         if not REDIRECT_ENTRY.match(line):
-            raise HubError(f"can't edit `slides-hub: redirects:` in _quarto.yml (line {j + 1})")
+            raise HubError(f"can't edit `hub: redirects:` in _quarto.yml (line {j + 1})")
         entries.append(j)
     return hub_i, end, red_i, entries
 
@@ -943,7 +944,7 @@ def entry_key_value(line: str) -> tuple[str, str]:
 
 
 def edit_redirects(text: str, old: str, new: str) -> str:
-    """`text` of _quarto.yml with `old: new` added to `slides-hub: redirects:`,
+    """`text` of _quarto.yml with `old: new` added to `hub: redirects:`,
     existing `x: old` rewritten to `x: new`, and `new: new` dropped. Line based,
     so the rest of the file and its comments stay as they are."""
     lines = text.splitlines()
@@ -951,7 +952,7 @@ def edit_redirects(text: str, old: str, new: str) -> str:
     if hub_i is None:
         if lines and lines[-1].strip():
             lines.append("")
-        lines += ["slides-hub:", "  redirects:", f"    {old}: {new}"]
+        lines += ["hub:", "  redirects:", f"    {old}: {new}"]
         return "\n".join(lines) + "\n"
     if red_i is None:
         child = next((re.match(r"^(\s+)", lines[i]).group(1) for i in range(hub_i + 1, end)
@@ -980,7 +981,7 @@ def edit_redirects(text: str, old: str, new: str) -> str:
 
 
 def drop_redirects(text: str, target: str) -> tuple[str, list[str]]:
-    """`text` of _quarto.yml without the `x: target` entries of `slides-hub:
+    """`text` of _quarto.yml without the `x: target` entries of `hub:
     redirects:`, and the old slugs dropped. Line based, as edit_redirects."""
     lines = text.splitlines()
     _, _, _, entries = redirect_block(lines)
@@ -995,7 +996,7 @@ def check_edited(edited: str, want: dict[str, str]) -> None:
     """Refuse unless `edited` (_quarto.yml) reads back with exactly the
     redirects `want`."""
     try:
-        got = ((yaml.safe_load(edited) or {}).get("slides-hub") or {}).get("redirects") or {}
+        got = ((yaml.safe_load(edited) or {}).get("hub") or {}).get("redirects") or {}
     except yaml.YAMLError as e:
         raise HubError(f"editing _quarto.yml would make it invalid YAML ({e}); nothing changed")
     if {str(k): v for k, v in got.items()} != want:

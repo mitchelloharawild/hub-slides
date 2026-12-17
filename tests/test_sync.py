@@ -131,7 +131,7 @@ class HubRepo(unittest.TestCase):
         self.addCleanup(p.stop)
         (self.root / "README.md").write_text("hub\n")
         (self.root / "_quarto.yml").write_text(
-            "project:\n  type: website\n\n# Written by sync.py rename\nslides-hub:\n"
+            "project:\n  type: website\n\n# Written by sync.py rename\nhub:\n"
             "  redirects: {}\n")
 
     # -- helpers
@@ -248,18 +248,18 @@ class TestRules(HubRepo):
 
     def test_redirect_rules(self):
         self.deck("melburn2017")
-        Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    MelbURN17: melburn2017\n")
+        Path("_quarto.yml").write_text("hub:\n  redirects:\n    MelbURN17: melburn2017\n")
         self.assertEqual(self.load_decks_warnings(), "")
         # a bad redirect is a warning, never a reason to stop syncing the decks
         for text, why in (
-                ("slides-hub:\n  redirects:\n    MELBURN2017: melburn2017\n",
+                ("hub:\n  redirects:\n    MELBURN2017: melburn2017\n",
                  "invalid redirect, the build skips it: MELBURN2017 is a current deck's slug"),
-                ("slides-hub:\n  redirects:\n    old: nowhere\n",
+                ("hub:\n  redirects:\n    old: nowhere\n",
                  "invalid redirect, the build skips it: old: nowhere isn't a current deck"),
-                ("slides-hub:\n  redirects:\n    bad_old: melburn2017\n", "doesn't match"),
-                ("slides-hub:\n  redirects: [a, b]\n",
-                 "`slides-hub: redirects:` must be a map; the build ignores the redirects"),
-                ("slides-hub: [\n", "can't read _quarto.yml")):
+                ("hub:\n  redirects:\n    bad_old: melburn2017\n", "doesn't match"),
+                ("hub:\n  redirects: [a, b]\n",
+                 "`hub: redirects:` must be a map; the build ignores the redirects"),
+                ("hub: [\n", "can't read _quarto.yml")):
             Path("_quarto.yml").write_text(text)
             self.assertIn(why, self.load_decks_warnings(), text)
 
@@ -272,7 +272,7 @@ class TestRules(HubRepo):
     def test_resolve_with_a_stale_redirect(self):
         self.deck("a", sha(1))
         self.gh.repo("owner/talk-a", branches={"gh-pages": (sha(2), "x")})
-        Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    old: gone\n")
+        Path("_quarto.yml").write_text("hub:\n  redirects:\n    old: gone\n")
         self.assertEqual(self.main("resolve", "--out", "pins.json"), 0, self.err)
         self.assertIn("old: gone isn't a current deck", self.err)
         self.assertEqual(json.loads(Path("pins.json").read_text())["decks"]["a"]["target"],
@@ -284,7 +284,7 @@ class TestRules(HubRepo):
         self.assertIn("invalid .gitmodules", self.err)
 
 
-FM_QMD = ("---\nformat: letterbox-revealjs\npagetitle: Vectors\nslides-hub:\n  slug: user2026\n"
+FM_QMD = ("---\nformat: letterbox-revealjs\npagetitle: Vectors\nhub:\n  slug: user2026\n"
           "---\n\n## Hi\n")
 
 
@@ -620,7 +620,7 @@ class TestApply(HubRepo):
 
 class TestAdd(HubRepo):
     def test_add_from_manifest(self):
-        manifest = json.dumps({"schema": 1, "metadata": {"slides-hub": {"slug": "user2027"}}})
+        manifest = json.dumps({"schema": 1, "metadata": {"hub": {"slug": "user2027"}}})
         self.gh.repo("me/talk-2027", branches={"gh-pages": (sha(1), "x")},
                      manifest={"gh-pages": manifest})
         self.assertEqual(self.main("add", "me/talk-2027"), 0, self.err)
@@ -633,16 +633,28 @@ class TestAdd(HubRepo):
 
     def test_add_from_front_matter(self):
         self.gh.repo("me/talk-fable", branches={"user2019": (sha(1), "x")},
-                     files={"user2019/index.Rmd": "---\ntitle: x\nslides-hub:\n  slug: user2019\n---\n"})
+                     files={"user2019/index.Rmd": "---\ntitle: x\nhub:\n  slug: user2019\n---\n"})
         self.assertEqual(self.main("add", "me/talk-fable", "--branch", "user2019", "--source",
                                    "user2019/index.Rmd"), 0, self.err)
         self.assertEqual(self.gitmodules()["user2019"]["source"], "user2019/index.Rmd")
         self.assertEqual(self.gitmodules()["user2019"]["branch"], "user2019")
 
+    def test_add_legacy_slides_hub_key(self):
+        """The earlier `slides-hub` key still declares the slug, as in stage.py."""
+        manifest = json.dumps({"schema": 1, "metadata": {"slides-hub": {"slug": "old2025"}}})
+        self.gh.repo("me/talk-old", branches={"gh-pages": (sha(1), "x")},
+                     manifest={"gh-pages": manifest})
+        self.assertEqual(self.main("add", "me/talk-old"), 0, self.err)
+        self.assertIn("old2025", self.gitmodules())
+        self.gh.repo("me/talk-old-fm", branches={"gh-pages": (sha(2), "x")},
+                     files={"index.qmd": "---\nslides-hub:\n  slug: oldfm\n---\n"})
+        self.assertEqual(self.main("add", "me/talk-old-fm"), 0, self.err)
+        self.assertIn("oldfm", self.gitmodules())
+
     def test_add_slug_from_project_metadata(self):
         self.gh.repo("me/t", branches={"gh-pages": (sha(1), "x")},
                      files={"index.qmd": "---\nformat: revealjs\n---\n",
-                            "_quarto.yml": "metadata:\n  slides-hub:\n    slug: proj\n"})
+                            "_quarto.yml": "metadata:\n  hub:\n    slug: proj\n"})
         self.assertEqual(self.main("add", "me/t"), 0, self.err)
         self.assertIn("proj", self.gitmodules())
 
@@ -650,7 +662,7 @@ class TestAdd(HubRepo):
         self.gh.repo("me/noslug", branches={"gh-pages": (sha(1), "x")},
                      files={"index.qmd": "---\nformat: revealjs\n---\n"})
         self.assertEqual(self.main("add", "me/noslug"), 1)
-        self.assertIn("declares no `slides-hub: slug`", self.err)
+        self.assertIn("declares no `hub: slug`", self.err)
         self.assertEqual(self.main("add", "me/missing"), 1)
         self.assertIn("repository me/missing not found", self.err)
         self.assertEqual(self.main("add", "me/noslug", "--branch", "nope"), 1)
@@ -659,9 +671,9 @@ class TestAdd(HubRepo):
         for slug, why in (("about", "reserved"), ("Taken", "already a deck"),
                           ("bad_slug", "doesn't match"), ("OldName", "redirect's old slug")):
             self.gh.repo("me/x", branches={"gh-pages": (sha(1), "x")},
-                         files={"index.qmd": f"---\nslides-hub:\n  slug: {slug}\n---\n"})
+                         files={"index.qmd": f"---\nhub:\n  slug: {slug}\n---\n"})
             self.deck("taken", repo="me/other")
-            Path("_quarto.yml").write_text("slides-hub:\n  redirects:\n    oldname: taken\n")
+            Path("_quarto.yml").write_text("hub:\n  redirects:\n    oldname: taken\n")
             self.assertEqual(self.main("add", "me/x"), 1, slug)
             self.assertIn(why, self.err, slug)
         self.assertEqual(set(self.gitmodules()), {"taken"})
@@ -682,11 +694,11 @@ class TestHandEdits(HubRepo):
 
     def test_remove_drops_its_redirects(self):
         Path("_quarto.yml").write_text(
-            "project:\n  type: website\n\nslides-hub:\n  redirects:\n"
+            "project:\n  type: website\n\nhub:\n  redirects:\n"
             "    # old names\n    x: a   # renamed\n    y: b\n    z: a\nnext: 1\n")
         self.assertEqual(self.main("remove", "a"), 0, self.err)
         self.assertEqual(Path("_quarto.yml").read_text(),
-                         "project:\n  type: website\n\nslides-hub:\n  redirects:\n"
+                         "project:\n  type: website\n\nhub:\n  redirects:\n"
                          "    # old names\n    y: b\nnext: 1\n")
         self.assertIn("dropped the redirect(s) to a: x, z", self.err)
         self.assertIn("_quarto.yml", sync.staged_paths())
@@ -703,7 +715,7 @@ class TestHandEdits(HubRepo):
         self.assertNotIn("_quarto.yml", sync.staged_paths())
 
     def test_remove_refused_when_redirects_cant_be_edited(self):
-        Path("_quarto.yml").write_text("slides-hub:\n  redirects: {x: a}\n")
+        Path("_quarto.yml").write_text("hub:\n  redirects: {x: a}\n")
         before = Path(".gitmodules").read_text()
         self.assertEqual(self.main("remove", "a"), 1)
         self.assertIn("block map", self.err)
@@ -759,17 +771,17 @@ class TestHandEdits(HubRepo):
 
     def test_edit_redirects_text(self):
         e = sync.edit_redirects
-        self.assertEqual(e("", "a", "b"), "slides-hub:\n  redirects:\n    a: b\n")
-        self.assertEqual(e("x: 1\n", "a", "b"), "x: 1\n\nslides-hub:\n  redirects:\n    a: b\n")
-        self.assertEqual(e("slides-hub:\n  other: 1\n", "a", "b"),
-                         "slides-hub:\n  redirects:\n    a: b\n  other: 1\n")
-        self.assertEqual(e("slides-hub:\n  redirects: {}  # keep\nz: 1\n", "a", "b"),
-                         "slides-hub:\n  redirects:  # keep\n    a: b\nz: 1\n")
+        self.assertEqual(e("", "a", "b"), "hub:\n  redirects:\n    a: b\n")
+        self.assertEqual(e("x: 1\n", "a", "b"), "x: 1\n\nhub:\n  redirects:\n    a: b\n")
+        self.assertEqual(e("hub:\n  other: 1\n", "a", "b"),
+                         "hub:\n  redirects:\n    a: b\n  other: 1\n")
+        self.assertEqual(e("hub:\n  redirects: {}  # keep\nz: 1\n", "a", "b"),
+                         "hub:\n  redirects:  # keep\n    a: b\nz: 1\n")
         self.assertEqual(
-            e("slides-hub:\n  redirects:\n    x: a   # old\n    y: c\nnext: 1\n", "a", "b"),
-            "slides-hub:\n  redirects:\n    x: b  # old\n    y: c\n    a: b\nnext: 1\n")
+            e("hub:\n  redirects:\n    x: a   # old\n    y: c\nnext: 1\n", "a", "b"),
+            "hub:\n  redirects:\n    x: b  # old\n    y: c\n    a: b\nnext: 1\n")
         with self.assertRaises(sync.HubError):
-            e("slides-hub:\n  redirects: {x: y}\n", "a", "b")
+            e("hub:\n  redirects: {x: y}\n", "a", "b")
 
 
 class TestImport(HubRepo):
