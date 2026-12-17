@@ -49,8 +49,11 @@ filters:
   - _filters/shared-media.lua
   - _filters/talk.lua
 
-# Written by `scripts/sync.py rename` (old slug: new slug); don't reorder.
 hub:
+  # Plausible script for slides.mitchelloharawild.com: build.py adds it to every
+  # served page (hub pages, decks rendered or as published, placeholders).
+  analytics: https://track.mitchelloharawild.com/js/pa-l2aDnMYznXTgFTUGkL9Cz.js
+  # Written by `scripts/sync.py rename` (old slug: new slug); don't reorder.
   redirects:
     iif-osf: osf2025-event
     wombat2025-welcome: wombat2025-event
