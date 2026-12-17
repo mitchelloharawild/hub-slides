@@ -17,8 +17,8 @@
    (--use-freezer --no-clean) and check it (same files as published, links
    resolve). A deck that fails is served as published, at the same commit.
 6. Write _data/talks.yml, render the hub's pages, rewrite the feed's links,
-   copy as-published decks, write placeholders and redirect pages, and write
-   outcome.json.
+   copy as-published decks, write placeholders and redirect pages, add the
+   analytics snippet to every served page, and write outcome.json.
 
 See _dev/building.md and _dev/contracts.md. Run from the hub's root.
 Python 3.12, standard library plus PyYAML. No GitHub API: the build job has
@@ -982,6 +982,81 @@ def load_redirects(root: Path, slugs, warnings: list[str]) -> dict[str, str]:
     return red
 
 
+ANALYTICS_MARKER = "<!-- hub-analytics -->"
+# Folders of libraries and embedded documents (reveal.js plugins such as the
+# speaker view, htmlwidget iframes): never a page someone visits.
+ANALYTICS_SKIP_DIRS = {"site_libs", "libs", "plugin", "shared"}
+REFRESH = re.compile(rb"<meta[^>]+http-equiv\s*=\s*[\"']?refresh", re.I)
+HEAD_END = re.compile(rb"</head\s*>", re.I)
+BODY_START = re.compile(rb"<body[\s>]", re.I)
+
+
+def load_analytics(root: Path, warnings: list[str]) -> str | None:
+    """The Plausible script URL in `hub: analytics:` of the hub's _quarto.yml,
+    or None. A bad value is skipped with a warning, never fatal."""
+    try:
+        cfg = yaml.safe_load((root / "_quarto.yml").read_text(encoding="utf-8")) \
+            if (root / "_quarto.yml").is_file() else {}
+    except yaml.YAMLError:
+        return None  # load_redirects already warned
+    hub = (cfg or {}).get("hub") if isinstance(cfg, dict) else None
+    src = (hub or {}).get("analytics") if isinstance(hub, dict) else None
+    if src is None:
+        return None
+    if not (isinstance(src, str) and re.fullmatch(r"https://[^\s\"'<>]+\.js", src)):
+        msg = f"invalid analytics, skipped: {src!r} isn't an https URL of a .js file"
+        warn(msg)
+        warnings.append(msg)
+        return None
+    return src
+
+
+def analytics_html(src: str) -> str:
+    """Plausible, started only in the top window: pages loaded in an iframe
+    (reveal.js's speaker view, embedded decks) are not counted again."""
+    return f"""{ANALYTICS_MARKER}
+<script>
+if (window.top === window.self) {{
+  window.plausible=window.plausible||function(){{(plausible.q=plausible.q||[]).push(arguments)}},plausible.init=plausible.init||function(i){{plausible.o=i||{{}}}};
+  plausible.init();
+  var s = document.createElement("script");
+  s.async = true;
+  s.src = {json.dumps(src)};
+  document.head.appendChild(s);
+}}
+</script>
+"""
+
+
+def add_analytics(site: Path, src: str) -> int:
+    """Insert the analytics snippet into every page served from `site`: before
+    </head>, else before <body>. Skips library folders, `*_files/`, redirect
+    pages (counted at their target) and pages that already have it. Returns
+    the number of pages changed."""
+    snippet = analytics_html(src).encode("utf-8")
+    marker = ANALYTICS_MARKER.encode("utf-8")
+    n = 0
+    for dirpath, dirnames, filenames in os.walk(site):
+        # at the top level only the hub's own folders: a deck's slug can be any name
+        skip = {"site_libs", "shared"} if Path(dirpath) == site else ANALYTICS_SKIP_DIRS
+        dirnames[:] = [d for d in dirnames if d not in skip and not d.endswith("_files")]
+        for name in filenames:
+            if not name.endswith((".html", ".htm")):
+                continue
+            page = Path(dirpath) / name
+            if page.is_symlink():
+                continue
+            data = page.read_bytes()
+            if marker in data or REFRESH.search(data):
+                continue
+            m = HEAD_END.search(data) or BODY_START.search(data)
+            if not m:
+                continue
+            page.write_bytes(data[:m.start()] + snippet + data[m.start():])
+            n += 1
+    return n
+
+
 # ---------------------------------------------------------------------------
 # the build
 
@@ -1395,6 +1470,7 @@ def main(argv=None) -> int:
             pins_doc = load_pins(root, args.pins)
             decks = pins_doc.get("decks") or {}
             redirects = load_redirects(root, decks, outcome["warnings"])
+            analytics = load_analytics(root, outcome["warnings"])
         except Fatal as e:
             return fatal(str(e))
         if args.only and args.only not in decks:
@@ -1465,6 +1541,8 @@ def main(argv=None) -> int:
             (site / old / "index.html").write_text(redirect_html(new, url), encoding="utf-8")
         if (root / "CNAME").is_file() and not (site / "CNAME").exists():
             shutil.copy2(root / "CNAME", site / "CNAME")
+        if analytics:
+            log(f"analytics: added to {add_analytics(site, analytics)} pages")
 
         for slug, rec in recs.items():
             outcome["decks"][slug] = builder.outcome_entry(slug, decks[slug], rec,

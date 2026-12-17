@@ -120,6 +120,73 @@ class TestHelpers(unittest.TestCase):
         cfg.unlink()
         self.assertEqual(build.load_redirects(t, decks, []), {})
 
+    def test_load_analytics(self):
+        """A bad `hub: analytics:` is skipped with a warning, never fatal."""
+        t = Path(tempfile.mkdtemp(prefix="test-analytics-"))
+        self.addCleanup(shutil.rmtree, t, ignore_errors=True)
+        cfg = t / "_quarto.yml"
+
+        def load(text):
+            cfg.write_text(text)
+            warnings = []
+            with contextlib.redirect_stderr(io.StringIO()):
+                return build.load_analytics(t, warnings), warnings
+
+        url = "https://track.example.org/js/pa-x.js"
+        self.assertEqual(load(f"hub:\n  analytics: {url}\n"), (url, []))
+        self.assertEqual(load("hub:\n  redirects: {}\n"), (None, []))
+        for bad in ("http://track.example.org/js/pa-x.js", "https://x.org/a.js\"><b",
+                    "[a, b]", "https://x.org/page"):
+            got, warnings = load(f"hub:\n  analytics: '{bad}'\n" if "[" not in bad
+                                 else f"hub:\n  analytics: {bad}\n")
+            self.assertEqual((got, len(warnings)), (None, 1), bad)
+            self.assertIn("invalid analytics, skipped", warnings[0])
+        self.assertEqual(load("hub: [\n"), (None, []))
+        cfg.unlink()
+        self.assertEqual(build.load_analytics(t, []), None)
+
+    def test_add_analytics(self):
+        """Every served page once; not libraries, embedded pages or redirects."""
+        site = Path(tempfile.mkdtemp(prefix="test-analytics-site-"))
+        self.addCleanup(shutil.rmtree, site, ignore_errors=True)
+        page = "<!DOCTYPE html><html><head><title>t</title></head><body>x</body></html>"
+        files = {
+            "index.html": page,
+            "deck/index.html": page,
+            "deck/sub/extra.htm": page.replace("</head>", "</HEAD >"),
+            "deck/nohead.html": "<html><body class='a'>x</body></html>",
+            "plugin/index.html": page,          # a deck's slug may be any name
+            "old/index.html": build.redirect_html("deck", "https://s.org/"),
+            "deck/talk/index.html": build.entry_redirect_html("talk.html"),
+            "site_libs/x/a.html": page,
+            "shared/a.html": page,
+            "deck/plugin/notes/speaker-view.html": page,
+            "deck/libs/remark/a.html": page,
+            "deck/index_files/figure-html/widgets/w.html": page,
+            "deck/fragment.html": "<p>no head or body</p>",
+        }
+        for rel, text in files.items():
+            (site / rel).parent.mkdir(parents=True, exist_ok=True)
+            (site / rel).write_text(text)
+        latin1 = site / "deck/latin1.html"
+        latin1.write_bytes(b"<html><head><title>caf\xe9</title></head><body></body></html>")
+        url = "https://track.example.org/js/pa-x.js"
+        self.assertEqual(build.add_analytics(site, url), 6)
+        got = {rel for rel in [*files, "deck/latin1.html"]
+               if build.ANALYTICS_MARKER in (site / rel).read_bytes().decode("latin-1")}
+        self.assertEqual(got, {"index.html", "deck/index.html", "deck/sub/extra.htm",
+                               "deck/nohead.html", "plugin/index.html", "deck/latin1.html"})
+        text = (site / "deck/index.html").read_text()
+        self.assertLess(text.index(build.ANALYTICS_MARKER), text.index("</head>"))
+        self.assertIn(f's.src = "{url}";', text)
+        self.assertIn("if (window.top === window.self)", text)
+        self.assertIn("<body class='a'>", (site / "deck/nohead.html").read_text())
+        self.assertTrue(latin1.read_bytes().startswith(b"<html><head><title>caf\xe9</title>"))
+        # a second run changes nothing
+        self.assertEqual(build.add_analytics(site, url), 0)
+        self.assertEqual(
+            (site / "deck/index.html").read_text().count(build.ANALYTICS_MARKER), 1)
+
     def test_diagnose(self):
         out = "[1/1] d/index.qmd\n\nUnable to locate an installed version of R.\n"
         self.assertEqual(build.diagnose(out, "d/index.qmd"),
@@ -866,6 +933,23 @@ class TestBuild(unittest.TestCase):
         self.assertNotIn("Redirecting", (self.site / "deck-b/index.html").read_text())
         self.assertEqual(self.outcome["warnings"],
                          ["invalid redirect, skipped: Deck-B is a current deck's slug"])
+
+    def test_analytics(self):
+        """Hub pages, rendered and as-published decks and placeholders carry the
+        snippet once; redirects and libraries don't."""
+        count = lambda rel: (self.site / rel).read_text(  # noqa: E731
+            errors="replace").count(build.ANALYTICS_MARKER)
+        for rel in ("index.html", "404.html", "deck-a/index.html", "deck-b/extra.html",
+                    "xar/index.html", "cached/index.html", "gone/index.html",
+                    "entry/talk.html"):
+            self.assertEqual(count(rel), 1, rel)
+        self.assertIn("https://track.example.org/js/pa-test.js",
+                      (self.site / "deck-a/index.html").read_text())
+        for rel in ("old-a/index.html", "entry/index.html"):
+            self.assertEqual(count(rel), 0, rel)
+        libs = [p for p in (self.site / "site_libs").rglob("*.htm*")
+                if build.ANALYTICS_MARKER in p.read_text(errors="replace")]
+        self.assertEqual(libs, [])
 
     def test_cache(self):
         served = json.loads((self.hub / "_cache/served.json").read_text())

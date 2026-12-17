@@ -30,5 +30,6 @@ filters:
   - _filters/shared-media.lua
 
 hub:
+  analytics: https://track.example.org/js/pa-test.js
   redirects:
     old-a: deck-a   # renamed
