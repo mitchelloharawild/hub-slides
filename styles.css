@@ -34,6 +34,7 @@
 .talk-all-title { margin-top: .5rem; }
 .talk-groups { display: flex; flex-direction: column; gap: 1rem; }
 .talk-groups .talk-group.quarto-post { display: block; height: auto; margin: 0; }
+.talk-groups .talk-group.quarto-post { border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
 .talk-group { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem; padding: 1.1rem 1.4rem; background: var(--bs-body-bg, #fff); }
 .talk-groups .talk-group-title { font-size: 1.3rem; font-weight: 700; line-height: 1.25; margin: 0 0 .25rem; }
 .talk-group-title a { color: inherit; font-weight: 700; text-decoration: none; }
