@@ -7,7 +7,7 @@
 .talk-text-page #quarto-header .nav-item:nth-child(3) .menu-text { border-bottom-color: var(--nectar); }
 
 /* The hub's pages: the text lines up with the title in the panel */
-.talk-listing-page #quarto-document-content, .talk-text-page #quarto-document-content { grid-column: screen-start / screen-end; box-sizing: border-box; width: calc(100% - 32px); max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+.talk-listing-page #quarto-document-content, .talk-text-page #quarto-document-content { grid-column: screen-start / screen-end; box-sizing: border-box; width: 100%; max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
 .talk-text-page #quarto-document-content > * { max-width: 42em; }
 
 /* Talks listing (_listing/talks.ejs): latest recording, more recordings,
