@@ -18,7 +18,7 @@ import sync  # noqa: E402
 # Mirrors sync.RESERVED (contracts.md, "Slugs").
 RESERVED = {"index", "about", "404", "search", "listings", "sitemap", "robots",
             "site_libs", "shared", "cname", "feed", "scripts", "tests", "requirements",
-            "readme", "styles", "license"}
+            "readme", "styles", "license", "theme"}
 
 
 def sha(n) -> str:

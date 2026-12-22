@@ -55,7 +55,7 @@ SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 RESERVED = {
     "index", "about", "404", "search", "listings", "sitemap", "robots",
     "site_libs", "shared", "cname", "feed", "scripts", "tests", "requirements",
-    "readme", "styles", "license",
+    "readme", "styles", "license", "theme",
 }
 
 BOT_NAME = "github-actions[bot]"
