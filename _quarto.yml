@@ -24,10 +24,10 @@ website:
   site-url: https://slides.mitchelloharawild.com/
   description: Slides from talks by Mitchell O'Hara-Wild.
   draft-mode: unlinked    # decks with `listed: false` render but stay out of
-                          # search, listings and the sitemap
+                          # listings and the sitemap
   open-graph: true
   twitter-card: true
-  search: true
+  search: false
   navbar:
     left:
       - text: Talks

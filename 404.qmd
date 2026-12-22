@@ -5,4 +5,4 @@ title: Page not found
 Sorry, there is nothing at this address. The talk may have moved or been
 renamed.
 
-Try the [list of all talks](/index.html), or use the search box above.
+Try the [list of all talks](/index.html).
