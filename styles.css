@@ -1,62 +1,86 @@
+/* Styles only this hub needs; the shared look is in theme/site.css */
+:root { --panel: #b3261e; --accent: #b3261e; }
+#title-block-header:has(.quarto-title-banner)::before { background-image: url("theme/art/panel-slides.svg"); }
+.footer::before { background-image: url("theme/art/soil-slides.svg"); }
+
+/* "Slides" (the third link) is also marked on About and 404 */
+.talk-text-page #quarto-header .nav-item:nth-child(3) .menu-text { border-bottom-color: var(--nectar); }
+
+/* The hub's pages: the text lines up with the title in the panel */
+.talk-listing-page #quarto-document-content, .talk-text-page #quarto-document-content { grid-column: screen-start / screen-end; box-sizing: border-box; width: calc(100% - 32px); max-width: 1240px; margin: 0 auto; padding: 0 var(--gutter); }
+.talk-text-page #quarto-document-content > * { max-width: 42em; }
+
 /* Talks listing (_listing/talks.ejs): latest recording, more recordings,
    then every talk grouped by title. */
-/* index.qmd is `page-layout: full`: cap the width on wide screens. */
-.talk-listing-page #quarto-document-content { grid-column: screen-start-inset / screen-end-inset; max-width: 1320px; margin-left: auto; margin-right: auto; width: 100%; }
-.talk-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2rem; align-items: center; margin: 1rem 0 2.5rem; }
-.talk-poster { position: relative; display: flex; align-items: flex-end; aspect-ratio: 16 / 9; background: #1f2933; border-radius: .5rem; overflow: hidden; color: #fff; text-decoration: none; }
+.listing-actions-group .quarto-listing-filter { flex: 0 1 320px; width: auto; margin-left: auto; }
+.quarto-listing-filter .input-group-text, .quarto-listing-filter .form-control { min-height: 44px; background: #fff; border-color: var(--line); color: var(--ink); font-size: 16px; }
+.quarto-listing-filter .input-group-text { color: var(--mute); border-radius: var(--corner) 0 0 var(--corner); }
+.quarto-listing-filter .form-control { border-radius: 0 var(--corner) var(--corner) 0; }
+.quarto-listing-filter .form-control::placeholder { color: var(--mute); opacity: 1; }
+.talk-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; margin: 20px 0 56px; background: #fff; border: 1px solid var(--line); border-radius: var(--corner); }
+.talk-poster { position: relative; display: flex; align-items: flex-end; aspect-ratio: 16 / 9; background: var(--ink); border-radius: var(--corner); overflow: hidden; color: #fff; text-decoration: none; }
+.talk-poster:hover { color: #fff; }
+.talk-poster-lg { border-radius: 0; border-top-left-radius: calc(var(--corner) - 1px); border-bottom-left-radius: calc(var(--corner) - 1px); }
 .talk-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; margin: 0; }
 .talk-poster img + .talk-poster-text { display: none; }
-.talk-poster-text { position: relative; display: flex; flex-direction: column; gap: .25rem; padding: 1rem 1.25rem; }
-.talk-poster-event { font-size: .85rem; color: #c9d1d9; }
-.talk-poster-lg .talk-poster-event { font-size: 1rem; }
-.talk-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
-.talk-poster-lg .talk-play { width: 5rem; height: 5rem; }
-.talk-play .talk-play-icon { width: 45%; height: 45%; fill: #1f2933; margin-left: 8%; }
+.talk-poster-text { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; }
+.talk-poster-event { font-size: 14px; color: var(--line); }
+.talk-poster-lg .talk-poster-event { font-size: 16px; }
+.talk-play { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }
+.talk-poster-lg .talk-play { width: 80px; height: 80px; }
+.talk-play .talk-play-icon { width: 45%; height: 45%; fill: var(--accent); margin-left: 8%; }
 .talk-poster:hover .talk-play { transform: translate(-50%, -50%) scale(1.06); }
-.talk-hero-body { display: flex; flex-direction: column; gap: .75rem; }
-.talk-eyebrow { font-size: .8rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #b3261e; }
-.talk-hero-title { font-size: 2rem; font-weight: 700; line-height: 1.15; margin: 0; border: 0; padding: 0; }
-.talk-hero-meta { margin: 0; color: #5f666d; }
-.talk-buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: .5rem; }
-.talk-buttons .btn { display: inline-flex; align-items: center; gap: .5rem; }
-.talk-btn-watch { background: #b3261e; border-color: #b3261e; color: #fff; }
-.talk-btn-watch:hover, .talk-btn-watch:focus { background: #8f1e18; border-color: #8f1e18; color: #fff; }
+.talk-hero-body { display: flex; flex-direction: column; gap: 8px; padding: 28px clamp(20px, 3vw, 36px); }
+.talk-eyebrow { font-size: 16px; color: var(--mute); }
+#quarto-document-content .talk-hero .talk-hero-body .talk-hero-title { font-size: 32px; font-weight: 750; line-height: 1.12; margin: 0; border: 0; padding: 0; text-wrap: pretty; }
+.talk-hero-meta { margin: 0; }
+.talk-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+.talk-buttons .btn, .talk-older-toggle.btn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 18px; border: 1px solid var(--line); border-radius: var(--corner); background: #fff; color: var(--ink); font-size: 16px; font-weight: 650; }
+.talk-buttons .btn:hover, .talk-older-toggle.btn:hover { border-color: var(--accent); background: #fff; color: var(--ink); }
+.talk-buttons .talk-btn-watch.btn { background: var(--accent); border-color: var(--accent); color: #fff; }
+.talk-buttons .talk-btn-watch.btn:hover { background: #8f1e18; border-color: #8f1e18; color: #fff; }
 .talk-btn-watch .talk-play-icon { width: 1em; height: 1em; fill: currentColor; }
-.talk-section-title { font-size: 1.6rem; font-weight: 700; margin: 0 0 1rem; border: 0; padding: 0; }
-.talk-recordings { margin-bottom: 2.5rem; }
-.talk-recordings-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.25rem; }
-.talk-recording { display: flex; flex-direction: column; gap: .4rem; color: inherit; text-decoration: none; }
-.talk-recording:hover .talk-recording-title { text-decoration: underline; }
-.talk-recording .talk-poster-text { padding: .6rem .75rem; max-width: 100%; box-sizing: border-box; }
+.talk-buttons .btn:focus-visible, .talk-older-toggle.btn:focus-visible, .quarto-listing-filter .form-control:focus-visible { outline: 3px solid var(--nectar); outline-offset: 3px; box-shadow: none; }
+.talk-section-title { margin: 0 0 24px; padding: 0 0 14px; border-bottom: 3px solid var(--ink); }
+.talk-recordings { margin-bottom: 56px; }
+.talk-recordings-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 20px; }
+.talk-recording { display: flex; flex-direction: column; gap: 6px; color: inherit; text-decoration: none; }
+.talk-recording:hover { color: inherit; }
+.talk-recording:hover .talk-recording-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.talk-recording .talk-poster { margin-bottom: 4px; }
+.talk-recording .talk-poster-text { padding: 10px 12px; max-width: 100%; box-sizing: border-box; }
 .talk-recording .talk-poster-event { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.talk-recording-title { font-weight: 600; line-height: 1.3; }
-.talk-recording-date { font-size: .875rem; color: #5f666d; }
+.talk-recording-title { font-size: 19px; font-weight: 650; line-height: 1.25; text-wrap: pretty; }
+.talk-recording-date { font-size: 16px; color: var(--mute); }
 [hidden] { display: none !important; }
-.talk-all-title { margin-top: .5rem; }
-.talk-groups { display: flex; flex-direction: column; gap: 1rem; }
-.talk-groups .talk-group.quarto-post { display: block; height: auto; margin: 0; }
-.talk-groups .talk-group.quarto-post { border-bottom: 1px solid var(--bs-border-color, #dee2e6); }
-.talk-group { border: 1px solid var(--bs-border-color, #dee2e6); border-radius: .5rem; padding: 1.1rem 1.4rem; background: var(--bs-body-bg, #fff); }
-.talk-groups .talk-group-title { font-size: 1.3rem; font-weight: 700; line-height: 1.25; margin: 0 0 .25rem; }
-.talk-group-title a { color: inherit; font-weight: 700; text-decoration: none; }
-.talk-group-title a:hover { text-decoration: underline; }
-.talk-subtitle { color: #5f666d; margin-bottom: .25rem; }
-.talk-deliveries { margin-top: .5rem; }
-.talk-delivery { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 1rem; align-items: baseline; padding: .5rem 0; border-top: 1px solid #eef0f2; }
-.talk-date { font-size: .9rem; color: #5f666d; font-variant-numeric: tabular-nums; }
-.talk-kind { margin-left: .4rem; font-size: .7rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #495057; background: #f1f3f5; padding: .05rem .35rem; border-radius: .2rem; }
-.talk-links { display: flex; flex-wrap: wrap; gap: .9rem; justify-content: flex-end; font-size: .95rem; }
-.talk-links a { text-decoration: none; white-space: nowrap; }
-.talk-links .talk-video { color: #b3261e; font-weight: 600; }
-.talk-links .talk-source { color: #5f666d; }
-.talk-group .listing-categories { margin-top: .5rem; }
+.talk-groups { display: flex; flex-direction: column; gap: 20px; }
+.talk-groups .talk-group.quarto-post { display: block; height: auto; margin: 0; padding: 20px 22px 12px; background: #fff; border: 1px solid var(--line); border-radius: var(--corner); }
+.talk-groups .talk-group-title { font-size: 23px; line-height: 1.2; margin: 0 0 4px; opacity: 1; text-wrap: pretty; }
+.talk-group-title a { text-decoration: none; }
+.talk-group-title a:hover { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.talk-subtitle { color: var(--mute); margin-bottom: 4px; }
+.talk-deliveries { margin-top: 10px; }
+.talk-delivery { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; gap: 16px; align-items: baseline; border-top: 1px solid var(--line); }
+.talk-date { font-size: 16px; color: var(--mute); font-variant-numeric: tabular-nums; }
+.talk-where { padding: 8px 0; }
+.talk-kind { padding: 1px 8px; font-size: 14px; color: var(--mute); border: 1px solid #c9c9c1; border-radius: var(--corner); white-space: nowrap; }
+.talk-links { display: flex; flex-wrap: wrap; gap: 0 18px; justify-content: flex-end; font-size: 16px; }
+.talk-links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.talk-links a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+.talk-links .talk-video { color: var(--accent); font-weight: 650; }
+.talk-links .talk-source { color: var(--mute); }
+.talk-group .listing-categories { margin-top: 8px; }
 .talk-groups:not(.talk-show-older) .talk-older { display: none; }
-.talk-older-more { display: flex; justify-content: center; margin: 1.5rem 0 1rem; }
+.talk-older-more { display: flex; justify-content: center; margin: 28px 0 0; }
 @media (max-width: 991.98px) {
+  .talk-hero { grid-template-columns: minmax(0, 1fr); }
+  .talk-poster-lg { border-radius: calc(var(--corner) - 1px) calc(var(--corner) - 1px) 0 0; }
   .talk-recordings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 767.98px) {
-  .talk-hero { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
-  .talk-delivery { grid-template-columns: minmax(0, 1fr); gap: .2rem; }
+  .listing-actions-group .quarto-listing-filter { flex-basis: 100%; margin-left: 0; }
+  #quarto-document-content .talk-hero .talk-hero-body .talk-hero-title { font-size: 27px; }
+  .talk-delivery { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 10px; }
+  .talk-where { padding: 0; }
   .talk-links { justify-content: flex-start; }
 }

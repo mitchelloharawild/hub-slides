@@ -1,5 +1,7 @@
 ---
 title: About
+title-block-banner: true
+body-classes: talk-text-page
 ---
 
 This site collects slides from talks by

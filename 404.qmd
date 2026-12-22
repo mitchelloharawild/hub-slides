@@ -1,5 +1,7 @@
 ---
 title: Page not found
+title-block-banner: true
+body-classes: talk-text-page
 ---
 
 Sorry, there is nothing at this address. The talk may have moved or been

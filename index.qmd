@@ -1,5 +1,6 @@
 ---
 title: Talks
+title-block-banner: true
 page-layout: full   # the listing is wider than a page of text (styles.css caps it)
 body-classes: talk-listing-page
 listing:

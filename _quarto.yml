@@ -29,24 +29,47 @@ website:
   twitter-card: true
   search: false
   navbar:
-    left:
-      - text: Talks
-        href: index.qmd
-      - about.qmd
+    title: Mitchell O'Hara-Wild
+    logo-href: https://mitchelloharawild.com
+    pinned: true
+    collapse: false
     right:
-      - icon: github
-        href: https://github.com/mitchelloharawild/hub-slides
-        aria-label: Source repository on GitHub
+      - text: Blog
+        href: https://mitchelloharawild.com/blog.html
+      - text: Open source
+        href: https://mitchelloharawild.com/open-source.html
+      - text: Slides
+        href: index.qmd
+      - text: Papers
+        href: https://papers.mitchelloharawild.com
+      - text: CV
+        href: https://raw.githubusercontent.com/mitchelloharawild/CV/main/CV.pdf
   page-footer:
-    left: "[Mitchell O'Hara-Wild](https://mitchelloharawild.com)"
-    right: "[Source on GitHub](https://github.com/mitchelloharawild/hub-slides)"
+    left: "Mitchell O'Hara-Wild"
+    right:
+      - text: GitHub
+        href: https://github.com/mitchelloharawild/
+      - text: LinkedIn
+        href: https://www.linkedin.com/in/mitchelloharawild/
+      - text: YouTube
+        href: https://www.youtube.com/channel/UC4_Lh5TIQDs5Ox8MklkCZ2A
+      - text: Google Scholar
+        href: https://scholar.google.com/citations?user=NVlC6vMAAAAJ
+      - text: Email
+        href: mailto:mail@mitchelloharawild.com
+      - text: About
+        href: about.qmd
+      - text: Source
+        href: https://github.com/mitchelloharawild/hub-slides
 
 format:
   html:
     # A single theme name: a light/dark map here breaks merging with decks
     # that set `theme` themselves (found in the papers hub).
     theme: cosmo
-    css: styles.css
+    css:
+      - theme/site.css    # shared with mitchelloharawild.com: keep the copies the same
+      - styles.css
 
 filters:
   - _filters/shared-media.lua
