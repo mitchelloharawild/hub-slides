@@ -17,7 +17,7 @@
    (--use-freezer --no-clean) and check it (same files as published, links
    resolve). A deck that fails is served as published, at the same commit.
 6. Write _data/talks.yml, render the hub's pages, rewrite the feed's links,
-   copy as-published decks, write placeholders and redirect pages, add the
+   write latest.json, copy as-published decks, write placeholders and redirect pages, add the
    analytics snippet to every served page, and write outcome.json.
 
 See _dev/building.md and _dev/contracts.md. Run from the hub's root.
@@ -74,6 +74,7 @@ MAX_SOURCE_IMAGE = 10 * 1024 * 1024
 SITE_AUTHOR = "Mitchell O'Hara-Wild"
 MAX_UNFETCHABLE = 3
 MAX_BROKEN = 20
+MAX_LATEST = 6
 HUB_PAGES = ("index.qmd", "about.qmd", "404.qmd")
 COPY_SKIP = {".nojekyll", "CNAME"}
 HUB_KEYS = {"repo", "url", "slug", "listed", "entry", "exclude", "video"}
@@ -954,6 +955,42 @@ def rewrite_feed(root: Path, items: list[dict]) -> bool:
     return True
 
 
+def plain_text(s) -> str:
+    """`s` on one line, without HTML tags, entities or Markdown marks."""
+    s = html.unescape(re.sub(r"</?[a-zA-Z][^>]*>", "", str(s)))
+    s = re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", s)
+    s = re.sub(r"(\*\*|\*|`)(?=\S)(.+?)(?<=\S)\1", r"\2", s)
+    return " ".join(s.split())
+
+
+def write_latest(root: Path, items: list[dict]) -> int:
+    """Write _site/latest.json, the newest talks for the main site's home page
+    (its js/home.js and _scripts/latest.py read it). A malformed item would make
+    the home page ignore the file, so those are left out. Returns the number
+    written; with none, there is no file."""
+    out = root / "_site" / "latest.json"
+    url = stagemod.site_url(root)
+    latest = []
+    for item in sorted(items, key=lambda i: str(i.get("date") or ""), reverse=True):
+        date = str(item.get("date") or "")
+        title = plain_text(item.get("title") or "")
+        event = plain_text(item.get("event") or "")
+        kind = plain_text(item.get("kind") or "") or "Talk"
+        path = str(item.get("href") or "").strip("/")
+        if not (re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) and norm_date(date) and title and path
+                and url.startswith("https://")):
+            continue
+        latest.append({"title": title, "subtitle": f"{kind} at {event}" if event else kind,
+                       "date": date, "href": f"{url}{path}/"})
+    latest = latest[:MAX_LATEST]
+    if not latest:
+        out.unlink(missing_ok=True)
+        return 0
+    out.write_text(json.dumps({"version": 1, "items": latest}, indent=2, ensure_ascii=False)
+                   + "\n", encoding="utf-8")
+    return len(latest)
+
+
 def load_redirects(root: Path, slugs, warnings: list[str]) -> dict[str, str]:
     """The valid redirects of the hub's _quarto.yml. Invalid ones are skipped
     with a warning (in `warnings` too, for outcome.json), never fatal: a deck
@@ -1517,6 +1554,7 @@ def main(argv=None) -> int:
             return fatal(msg)
         prune_site_index(root)
         rewrite_feed(root, items)
+        log(f"latest.json: {write_latest(root, items)} talks")
 
         # as-published decks, placeholders, redirects
         site = root / "_site"

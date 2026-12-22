@@ -428,6 +428,39 @@ class TestHelpers(unittest.TestCase):
         finally:
             shutil.rmtree(root)
 
+    def test_write_latest(self):
+        root = Path(tempfile.mkdtemp())
+        try:
+            (root / "_site").mkdir()
+            (root / "_quarto.yml").write_text("website:\n  site-url: https://s.org\n")
+            out = root / "_site/latest.json"
+            items = [
+                {"title": "Old", "date": "2020-01-01", "event": "E", "href": "/old/"},
+                {"title": "Year only", "date": "2026", "event": "E", "href": "/y/"},
+                {"title": "No date", "event": "E", "href": "/n/"},
+                {"title": "<em>A</em> &amp; `b`: *c*, x < y", "date": "2026-02-01",
+                 "event": "R &amp; D", "href": "/a/"},
+                {"title": "wombat::gg_x", "date": "2026-03-01", "kind": "Workshop",
+                 "event": "W", "href": "/w/"},
+                {"title": "Plain", "date": "2026-01-01", "href": "/p/"},
+            ]
+            self.assertEqual(build.write_latest(root, items), 4)
+            self.assertEqual(json.loads(out.read_text()), {"version": 1, "items": [
+                {"title": "wombat::gg_x", "subtitle": "Workshop at W", "date": "2026-03-01",
+                 "href": "https://s.org/w/"},
+                {"title": "A & b: c, x < y", "subtitle": "Talk at R & D", "date": "2026-02-01",
+                 "href": "https://s.org/a/"},
+                {"title": "Plain", "subtitle": "Talk", "date": "2026-01-01",
+                 "href": "https://s.org/p/"},
+                {"title": "Old", "subtitle": "Talk at E", "date": "2020-01-01",
+                 "href": "https://s.org/old/"}]})
+            self.assertEqual(build.write_latest(root, items * 3), build.MAX_LATEST)
+            # nothing to list: no file
+            self.assertEqual(build.write_latest(root, []), 0)
+            self.assertFalse(out.exists())
+        finally:
+            shutil.rmtree(root)
+
     def test_fetch_url(self):
         old = os.environ.get("HUB_REPO_URL_BASE")
         os.environ["HUB_REPO_URL_BASE"] = "file:///tmp/repos/"
@@ -923,6 +956,13 @@ class TestBuild(unittest.TestCase):
         text = feed.read_text()
         self.assertIn("<link>https://slides.example.org/xar/</link>", text)
         self.assertIn("<link>https://slides.example.org/deck-a/</link>", text)
+
+    def test_latest(self):
+        items = json.loads((self.site / "latest.json").read_text())["items"]
+        hrefs = [i["href"] for i in items]
+        self.assertIn("https://slides.example.org/deck-a/", hrefs)
+        self.assertNotIn("https://slides.example.org/deck-frozen/", hrefs)  # listed: false
+        self.assertNotIn("https://slides.example.org/gone/", hrefs)  # no date
 
     def test_redirects_and_cname(self):
         page = (self.site / "old-a/index.html").read_text()
