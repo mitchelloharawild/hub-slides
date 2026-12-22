@@ -1,7 +1,8 @@
-/* Styles only this hub needs; the shared look is in theme/site.css */
+/* Styles only this hub needs; the shared look is in theme/ on
+   mitchelloharawild.com */
 :root { --panel: #b3261e; --accent: #b3261e; }
-#title-block-header:has(.quarto-title-banner)::before { background-image: url("theme/art/panel-slides.svg"); }
-.footer::before { background-image: url("theme/art/soil-slides.svg"); }
+#title-block-header:has(.quarto-title-banner)::before { background-image: url("https://mitchelloharawild.com/theme/art/panel-slides.svg"); }
+.footer::before { background-image: url("https://mitchelloharawild.com/theme/art/soil-slides.svg"); }
 
 /* "Slides" (the third link) is also marked on About and 404 */
 .talk-text-page #quarto-header .nav-item:nth-child(3) .menu-text { border-bottom-color: var(--nectar); }

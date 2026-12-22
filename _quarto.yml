@@ -8,13 +8,10 @@ project:
                           # _src/ are skipped: Quarto ignores "_" folders)
     - "!scripts/**"       # the hub's own folders
     - "!tests/**"
-    - "!theme/**"
     - "!shared/**"        # shared images, copied by Quarto where referenced
   resources:
     - /CNAME              # the custom domain, copied to _site/ ("/": only the
                           # root's, not a CNAME a deck or a fixture carries)
-    - /theme/art/
-    - /theme/fonts/
 
 execute:
   freeze: auto
@@ -68,7 +65,8 @@ format:
     # that set `theme` themselves (found in the papers hub).
     theme: cosmo
     css:
-      - theme/site.css    # shared with mitchelloharawild.com: keep the copies the same
+      - https://mitchelloharawild.com/theme/nav.css     # shared by every hub
+      - https://mitchelloharawild.com/theme/site.css
       - styles.css
 
 filters:

@@ -23,7 +23,6 @@
 !/_src/
 !/scripts/
 !/tests/
-!/theme/
 
 # inside the allowed folders
 __pycache__/

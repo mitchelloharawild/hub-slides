@@ -33,7 +33,6 @@ on:
       - .github/workflows/sync.yml
       - requirements.txt
       - styles.css
-      - theme/**
       - CNAME
   pull_request:                  # build only: check that the site still renders
   schedule:
