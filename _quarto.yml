@@ -33,8 +33,8 @@ website:
     right:
       - text: Blog
         href: https://mitchelloharawild.com/blog.html
-      - text: Open source
-        href: https://mitchelloharawild.com/open-source.html
+      - text: R packages
+        href: https://pkg.mitchelloharawild.com
       - text: Slides
         href: index.qmd
       - text: Papers
